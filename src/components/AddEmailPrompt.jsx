@@ -10,6 +10,10 @@ import { supabase } from '../services/api';
 // switches once they click it.
 const V = { ink:'#1C1410', muted:'#75625A', line:'#E7DCD1', accent:'#B4410E', green:'#1D7044', greenSoft:'#E3F1E8', red:'#9B2C1A', redSoft:'#FBE4DE' };
 const font = "'Manrope',system-ui,-apple-system,sans-serif";
+// "Maybe later" hides the prompt for a day, then it asks again.
+const LATER_KEY = 'bs-add-email-later-until';
+const LATER_MS = 24 * 60 * 60 * 1000;
+const snoozed = () => { try { return Date.now() < Number(localStorage.getItem(LATER_KEY) || 0); } catch { return false; } };
 
 export default function AddEmailPrompt() {
   const { user } = useContext(AuthContext);
@@ -17,7 +21,12 @@ export default function AddEmailPrompt() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [sent, setSent] = useState(false);
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(snoozed);
+
+  const later = () => {
+    try { localStorage.setItem(LATER_KEY, String(Date.now() + LATER_MS)); } catch { /* private mode: asks again next visit */ }
+    setHidden(true);
+  };
 
   const open = !!user?.user_metadata?.needs_email && !hidden;
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
@@ -54,7 +63,7 @@ export default function AddEmailPrompt() {
                 <p style={{ margin: '0 0 18px', fontSize: 14, lineHeight: 1.6, color: V.muted }}>We use it for order updates, buyer messages and to help you sign in.</p>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, fontWeight: 700 }}>
                   Email address
-                  <input type="email" autoComplete="email" autoFocus required value={email} onChange={e => { setEmail(e.target.value); setError(null); }} placeholder="you@company.com"
+                  <input type="email" autoComplete="email" autoFocus value={email} onChange={e => { setEmail(e.target.value); setError(null); }} placeholder="you@company.com"
                     style={{ minHeight: 52, padding: '0 16px', borderRadius: 14, border: `1.5px solid ${V.line}`, background: '#fff', font: `600 15px ${font}`, color: V.ink, outline: 'none' }} />
                 </label>
                 {error && <p role="alert" style={{ margin: '12px 0 0', padding: '10px 14px', borderRadius: 12, background: V.redSoft, color: V.red, fontSize: 13, fontWeight: 600 }}>{error}</p>}
@@ -62,6 +71,10 @@ export default function AddEmailPrompt() {
                   style={{ width: '100%', marginTop: 18, minHeight: 52, borderRadius: 999, border: 0, font: `800 15px ${font}`, cursor: valid ? 'pointer' : 'not-allowed', background: valid ? V.accent : V.line, color: valid ? '#fff' : V.muted }}>
                   {busy ? 'Saving…' : 'Save email'}
                 </Motion.button>
+                <button type="button" onClick={later} disabled={busy}
+                  style={{ width: '100%', marginTop: 6, minHeight: 48, borderRadius: 999, border: 0, background: 'transparent', font: `800 14px ${font}`, color: V.muted, cursor: 'pointer' }}>
+                  Maybe later
+                </button>
               </form>
             )}
           </Motion.div>
