@@ -404,134 +404,79 @@ const LocationContextBar = React.memo(function LocationContextBar({ selectedLoca
 // ─── FOOTER ───────────────────────────────────────────────────────────────────
 function SiteFooter({ navigate, user, handleLogout }) {
   const year = new Date().getFullYear();
-  const [hovLink, setHovLink] = useState(null);
+  const F = { bg: '#FAF6F1', ink: '#1C1410', ink2: '#54443A', muted: '#75625A', line: '#E7DCD1', accent: '#B4410E' };
 
-  // Helper to create proper anchor elements for SEO crawlability
-  const link = (label, href, onClick = null) => (
-    <li key={label}>
-      <a
-        href={href}
-        onClick={onClick ? (e) => { e.preventDefault(); onClick(); } : undefined}
-        onMouseEnter={() => setHovLink(label)} onMouseLeave={() => setHovLink(null)}
-        style={{
-          textDecoration: 'none',
-          background: 'none',
-          border: 'none',
-          padding: '3px 0',
-          cursor: 'pointer',
-          fontSize: 13,
-          fontWeight: 500,
-          color: hovLink === label ? C.primary : C.textMuted,
-          transition: 'color 0.2s',
-          textAlign: 'left',
-          display: 'block',
-          fontFamily: 'inherit'
-        }}
-      >
-        {label}
-      </a>
-    </li>
+  // Real <a href> links (good for search engines) that still move around the app without a full reload.
+  const go = (href, action) => (e) => {
+    if (action) { e.preventDefault(); action(); return; }
+    if (href.startsWith('/') && !href.includes('#')) { e.preventDefault(); navigate(href); window.scrollTo({ top: 0 }); }
+  };
+  const Link = ({ href = '/', action, children }) => (
+    <a href={href} onClick={go(href, action)} className="sf-link">{children}</a>
   );
 
-  const col = (links) => links.map(({ label, href, action }) =>
-    link(label, href || '/', action)
-  );
+  const groups = [
+    ['Shop', [['All bags', '/products'], ['Tote bags', categoryPath('tote')], ['Crossbody', categoryPath('crossbody')], ['Backpacks', categoryPath('backpack')], ['Factory Direct', '/factory'], ['Hot deals', '/hot-deals']]],
+    ['Sell', [['Start selling', '/register'], ['Dashboard', '/seller-profile'], ['Vendors', '/vendors'], ['Pricing', '/pricing']]],
+    ['Help', [['Contact us', '/contact'], ['FAQ', '/contact#faq'], ['Privacy', '/policy'], ['Terms', '/terms-of-service']]],
+  ];
+  const socials = [
+    { Icon: Icons.Facebook, href: 'https://facebook.com/bagsearch', label: 'Facebook' },
+    { Icon: Icons.TikTok, href: 'https://www.tiktok.com/@bagsearch1', label: 'TikTok' },
+    { Icon: Icons.MessageCircle, href: 'https://wa.me/2348138734530', label: 'WhatsApp' },
+  ];
+
   return (
-    <footer style={{ background:'#1a0a00',color:'rgba(255,255,255,0.75)',marginTop:0 }}>
-      <div style={{ background:`linear-gradient(135deg,#c84b11,#f97316)`,padding:'36px 20px' }}>
-        <div style={{ maxWidth:1280,margin:'0 auto',display:'flex',alignItems:'center',justifyContent:'space-between',gap:24,flexWrap:'wrap' }}>
-          <div>
-            <h3 style={{ fontSize:22,fontWeight:900,color:'white',letterSpacing:'-0.03em',marginBottom:6 }}>Join BagSearch Today</h3>
-            <p style={{ fontSize:14,color:'rgba(255,255,255,0.82)',fontWeight:500 }}>Discover, save, and shop the best bags across Nigeria</p>
-          </div>
-          <div style={{ display:'flex',gap:12,flexWrap:'wrap' }}>
-            {!user ? (
-              <>
-                <a href="/register" style={{ padding:'12px 26px',background:'white',color:C.primary,borderRadius:12,border:'none',fontWeight:900,fontSize:14,textDecoration:'none',cursor:'pointer',transition:'all 0.2s',boxShadow:'0 4px 16px rgba(0,0,0,0.15)',letterSpacing:'-0.01em',display:'inline-flex',alignItems:'center',justifyContent:'center' }}
-                  onMouseEnter={e=>{e.currentTarget.style.transform='translateY(-2px)';e.currentTarget.style.boxShadow='0 8px 24px rgba(0,0,0,0.2)';}} onMouseLeave={e=>{e.currentTarget.style.transform='none';e.currentTarget.style.boxShadow='0 4px 16px rgba(0,0,0,0.15)';}}>
-                  Create Free Account
+    <footer className="sf" style={{ background: F.bg, color: F.ink, borderTop: `1px solid ${F.line}`, fontFamily: "'Manrope',system-ui,-apple-system,sans-serif" }}>
+      <style>{`
+        .sf-wrap{max-width:1180px;margin:0 auto;padding:44px 24px 26px}
+        .sf-top{display:flex;flex-wrap:wrap;gap:36px 56px;justify-content:space-between}
+        .sf-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 48px;flex:1 1 420px;max-width:560px}
+        .sf-link{display:block;padding:6px 0;font-size:14px;font-weight:600;color:${F.ink2};text-decoration:none;transition:color .2s}
+        .sf-link:hover,.sf-link:focus-visible{color:${F.accent}}
+        .sf-soc{width:38px;height:38px;border-radius:999px;border:1px solid ${F.line};display:grid;place-items:center;background:#fff;transition:border-color .2s,transform .2s}
+        .sf-soc:hover{border-color:${F.accent};transform:translateY(-2px)}
+        .sf-bottom{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;justify-content:space-between;margin-top:34px;padding-top:20px;border-top:1px solid ${F.line};font-size:13px;color:${F.muted}}
+        .sf-bottom a{color:${F.ink2};text-decoration:none;font-weight:600}
+        .sf-bottom a:hover{color:${F.accent}}
+        @media (max-width:768px){.sf-wrap{padding:34px 20px 120px}.sf-cols{gap:24px 20px}}
+      `}</style>
+      <div className="sf-wrap">
+        <div className="sf-top">
+          <div style={{ flex: '1 1 240px', maxWidth: 320 }}>
+            <a href="/" onClick={go('/')} aria-label="BagSearch home" style={{ display: 'inline-flex', alignItems: 'center', gap: 9, textDecoration: 'none', color: F.ink }}>
+              <LogoIcon size={30} />
+              <span style={{ fontWeight: 800, fontSize: 19, letterSpacing: '-0.03em' }}>Bag<span style={{ color: F.accent }}>Search</span></span>
+            </a>
+            <p style={{ margin: '12px 0 18px', fontSize: 14, lineHeight: 1.6, color: F.muted }}>Bags from trusted sellers across Nigeria.</p>
+            <div style={{ display: 'flex', gap: 10 }}>
+              {socials.map((s) => (
+                <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={`BagSearch on ${s.label}`} className="sf-soc">
+                  <s.Icon size={16} color={F.ink2} />
                 </a>
-                <a href="/login" style={{ padding:'12px 26px',background:'rgba(255,255,255,0.18)',color:'white',borderRadius:12,border:'1.5px solid rgba(255,255,255,0.5)',fontWeight:800,fontSize:14,textDecoration:'none',cursor:'pointer',transition:'all 0.2s',backdropFilter:'blur(8px)',letterSpacing:'-0.01em',display:'inline-flex',alignItems:'center',justifyContent:'center' }}
-                  onMouseEnter={e=>{e.currentTarget.style.background='rgba(255,255,255,0.28)';e.currentTarget.style.transform='translateY(-2px)';}} onMouseLeave={e=>{e.currentTarget.style.background='rgba(255,255,255,0.18)';e.currentTarget.style.transform='none';}}>
-                  Sign In
-                </a>
-              </>
-            ) : (
-              <a href="/profile" style={{ padding:'12px 26px',background:'white',color:C.primary,borderRadius:12,border:'none',fontWeight:900,fontSize:14,textDecoration:'none',cursor:'pointer',transition:'all 0.2s',boxShadow:'0 4px 16px rgba(0,0,0,0.15)',display:'flex',alignItems:'center',gap:8 }}
-                onMouseEnter={e=>{e.currentTarget.style.transform='translateY(-2px)';}} onMouseLeave={e=>{e.currentTarget.style.transform='none';}}>
-                <span style={{ width:28,height:28,borderRadius:'50%',background:C.primaryBg,border:`2px solid ${C.primaryBorder}`,display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:13,fontWeight:800,color:C.primary }}>
-                  {(user?.user_metadata?.full_name || user?.email || 'U').charAt(0).toUpperCase()}
-                </span>
-                My Profile
-              </a>
-            )}
-          </div>
-        </div>
-      </div>
-      <div style={{ maxWidth:1280,margin:'0 auto',padding:'52px 20px 40px',display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:'40px 32px' }}>
-        <div style={{ gridColumn:'span 1' }}>
-          <div style={{ display:'flex',alignItems:'center',gap:9,marginBottom:14,cursor:'pointer' }}>
-            <div style={{ color:C.primaryLight }}><LogoIcon size={32} /></div>
-            <span style={{ fontWeight:900,fontSize:18,color:'white',letterSpacing:'-0.03em' }}>Bag<span style={{ color:C.primaryLight }}>Search</span></span>
-          </div>
-          <p style={{ fontSize:12,lineHeight:1.75,color:'rgba(255,255,255,0.5)',fontWeight:500,maxWidth:210 }}>Nigeria's favourite marketplace for bags. Connect buyers with trusted sellers across the country.</p>
-           <div style={{ marginTop:18,display:'flex',gap:10 }}>
-             {[
-               { Icon: Icons.Facebook, href: 'https://facebook.com/bagsearch', label: 'Facebook' },
-               { Icon: Icons.TikTok, href: 'https://www.tiktok.com/@bagsearch1', label: 'TikTok' },
-               { Icon: Icons.MessageCircle, href: 'https://wa.me/2348138734530', label: 'WhatsApp' }
-             ].map(({ Icon, href, label }, i) => (
-               <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={`Follow us on ${label}`}
-                 style={{ width:34,height:34,borderRadius:9,background:'rgba(255,255,255,0.07)',border:'1px solid rgba(255,255,255,0.12)',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',transition:'all 0.2s',textDecoration:'none' }}
-                 onMouseEnter={e=>{e.currentTarget.style.background='rgba(249,115,22,0.2)';e.currentTarget.style.borderColor='rgba(249,115,22,0.4)';}} onMouseLeave={e=>{e.currentTarget.style.background='rgba(255,255,255,0.07)';e.currentTarget.style.borderColor='rgba(255,255,255,0.12)';}}>
-                 <Icon size={16} color="rgba(255,255,255,0.7)" />
-               </a>
-             ))}
-           </div>
-        </div>
-        <div>
-          <p style={{ fontSize:10,fontWeight:800,letterSpacing:'0.16em',textTransform:'uppercase',color:'rgba(255,255,255,0.35)',marginBottom:14 }}>Shop</p>
-          <ul style={{ listStyle:'none',display:'flex',flexDirection:'column',gap:4 }}>{col([{label:'All Bags',href:'/products'},{label:'Tote Bags',href:categoryPath('tote')},{label:'Clutches',href:categoryPath('clutch')},{label:'Crossbody Bags',href:categoryPath('crossbody')},{label:'Backpacks',href:categoryPath('backpack')},{label:'Evening Bags',href:categoryPath('evening')}])}</ul>
-        </div>
-        <div>
-          <p style={{ fontSize:10,fontWeight:800,letterSpacing:'0.16em',textTransform:'uppercase',color:'rgba(255,255,255,0.35)',marginBottom:14 }}>Sellers</p>
-          <ul style={{ listStyle:'none',display:'flex',flexDirection:'column',gap:4 }}>{col([{label:'Start Selling',href:'/register'},{label:'Seller Dashboard',href:'/seller-profile'},{label:'Vendor Directory',href:'/vendors'},{label:'Pricing & Fees',href:'/pricing'},{label:'Seller Guidelines',href:'/terms-of-service'}])}</ul>
-        </div>
-        <div>
-          <p style={{ fontSize:10,fontWeight:800,letterSpacing:'0.16em',textTransform:'uppercase',color:'rgba(255,255,255,0.35)',marginBottom:14 }}>Account</p>
-          <ul style={{ listStyle:'none',display:'flex',flexDirection:'column',gap:4 }}>
-            {user ? col([{label:'My Profile',href:'/profile'},{label:'My Orders',href:'/profile'},{label:'Wishlist',href:'/profile'},{label:'Settings',href:'/profile'},{label:'Sign Out',action:handleLogout}])
-              : col([{label:'Create Account',href:'/register'},{label:'Sign In',href:'/login'},{label:'Forgot Password',href:'/login'}])}
-          </ul>
-        </div>
-        <div>
-          <p style={{ fontSize:10,fontWeight:800,letterSpacing:'0.16em',textTransform:'uppercase',color:'rgba(255,255,255,0.35)',marginBottom:14 }}>Help</p>
-          <ul style={{ listStyle:'none',display:'flex',flexDirection:'column',gap:4 }}>{col([{label:'FAQ',href:'/contact#faq'},{label:'Contact Us',href:'/contact'},{label:'Help Centre',href:'/contact'},{label:'Privacy Policy',href:'/policy'},{label:'Terms of Service',href:'/terms-of-service'}])}</ul>
-          <div style={{ marginTop:18,background:'rgba(37,211,102,0.1)',borderRadius:12,padding:'12px 14px',border:'1px solid rgba(37,211,102,0.2)' }}>
-            <p style={{ fontSize:11,fontWeight:800,color:'#4ade80',marginBottom:3,display:'flex',alignItems:'center',gap:6 }}>
-              <Icons.MessageCircle size={14} color="#4ade80" /> WhatsApp Support
-            </p>
-            <p style={{ fontSize:11,color:'rgba(255,255,255,0.45)',fontWeight:500 }}>+234 813 873 4530</p>
-            <p style={{ fontSize:10,color:'rgba(255,255,255,0.35)',fontWeight:500 }}>Mon–Sat · 8AM – 8PM</p>
-          </div>
-          <div style={{ marginTop:12,background:'rgba(200,75,17,0.1)',borderRadius:12,padding:'12px 14px',border:'1px solid rgba(200,75,17,0.2)' }}>
-            <p style={{ fontSize:11,fontWeight:800,color:C.primaryLight,marginBottom:3,display:'flex',alignItems:'center',gap:6 }}>
-              Email Support
-            </p>
-            <p style={{ fontSize:11,color:'rgba(255,255,255,0.45)',fontWeight:500 }}>info@bagsearch.shop</p>
-            <p style={{ fontSize:10,color:'rgba(255,255,255,0.35)',fontWeight:500 }}>Response within 24 hours</p>
-          </div>
-        </div>
-      </div>
-      <div style={{ borderTop:'1px solid rgba(255,255,255,0.07)',padding:'18px 20px' }}>
-        <div style={{ maxWidth:1280,margin:'0 auto',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:12 }}>
-          <p style={{ fontSize:11,color:'rgba(255,255,255,0.3)',fontWeight:500 }}>© {year} BagSearch Nigeria. All rights reserved.</p>
-          <div style={{ display:'flex',alignItems:'center',gap:14 }}>
-            <span style={{ fontSize:11,color:'rgba(255,255,255,0.25)',fontWeight:500 }}>Made with <Icons.Heart size={10} color="#f97316" filled /> in Nigeria</span>
-            <div style={{ display:'flex',gap:8 }}>
-              {['🌍 EN','₦ NGN'].map(t=>(<span key={t} style={{ fontSize:10,fontWeight:700,padding:'3px 8px',borderRadius:6,background:'rgba(255,255,255,0.07)',color:'rgba(255,255,255,0.4)' }}>{t}</span>))}
+              ))}
             </div>
           </div>
+
+          <nav aria-label="Footer" className="sf-cols">
+            {groups.map(([title, links]) => (
+              <div key={title}>
+                <p style={{ margin: '0 0 8px', fontSize: 11, fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: F.muted }}>{title}</p>
+                {links.map(([label, href]) => <Link key={label} href={href}>{label}</Link>)}
+              </div>
+            ))}
+          </nav>
+        </div>
+
+        <div className="sf-bottom">
+          <span>© {year} BagSearch</span>
+          <span style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 20px', alignItems: 'center' }}>
+            <a href="https://wa.me/2348138734530" target="_blank" rel="noopener noreferrer">WhatsApp +234 813 873 4530</a>
+            <a href="mailto:info@bagsearch.shop">info@bagsearch.shop</a>
+            {user
+              ? <a href="/" onClick={go('/', handleLogout)}>Sign out</a>
+              : <a href="/login" onClick={go('/login')}>Sign in</a>}
+          </span>
         </div>
       </div>
     </footer>
