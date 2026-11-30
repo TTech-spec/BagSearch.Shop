@@ -5,6 +5,7 @@ import gsap from 'gsap';
 import { AuthContext } from './context/AuthContext';
 import { supabase } from './services/api';
 import { useSEO } from './hooks/useSEO';
+import { arrangeForViewer } from './utils/arrangeProducts';
 
 // Factory Direct — bag makers post, buyers & resellers browse.
 // Data: supabase table `factory_products` (see supabase/migrations/20261124_factory_direct.sql).
@@ -30,10 +31,13 @@ export default function FactoryDirect() {
 
   useEffect(() => {
     let alive = true;
-    supabase.from('factory_products').select('*').eq('status', 'approved').order('created_at', { ascending: false }).limit(60)
+    // Buyers see approved posts. A factory also sees its own posts while they are in review.
+    let q = supabase.from('factory_products').select('*');
+    q = user?.id ? q.or(`status.eq.approved,factory_id.eq.${user.id}`) : q.eq('status', 'approved');
+    q.order('created_at', { ascending: true }).limit(120)
       .then(({ data, error }) => { if (!alive) return; if (error) setFailed(true); setItems(data || []); });
     return () => { alive = false; };
-  }, []);
+  }, [user?.id]);
 
   useLayoutEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -45,7 +49,11 @@ export default function FactoryDirect() {
     return () => ctx.revert();
   }, []);
 
-  const shown = (items || []).filter(i => cat === 'All' || i.category === cat);
+  // The factory sees its own bags first; everyone else sees new bags in the middle (utils/arrangeProducts.js).
+  const shown = arrangeForViewer(
+    (items || []).filter(i => cat === 'All' || i.category === cat),
+    { viewerId: user?.id || null, ownerOf: i => i.factory_id, createdOf: i => i.created_at },
+  );
 
   return (
     <div ref={hero} style={{ minHeight: '100dvh', background: V.bg, color: V.ink, fontFamily: font }}>
@@ -92,7 +100,7 @@ export default function FactoryDirect() {
         ) : (
           <Grid>
             <AnimatePresence mode="popLayout">
-              {shown.map((it, n) => <Card key={it.id} it={it} n={n} />)}
+              {shown.map((it, n) => <Card key={it.id} it={it} n={n} mine={!!user?.id && it.factory_id === user.id} />)}
             </AnimatePresence>
           </Grid>
         )}
@@ -105,7 +113,11 @@ function Grid({ children }) {
   return <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(160px, 45%), 1fr))', gap: 12 }}>{children}</div>;
 }
 
-function Card({ it, n }) {
+function Card({ it, n, mine }) {
+  const price = Number(it.price_usd);
+  const wa = String(it.whatsapp || '').replace(/\D/g, '');
+  const waText = encodeURIComponent(`Hello, I saw "${it.name}" on BagSearch Factory Direct. Is it available?`);
+  const review = mine && it.status !== 'approved';
   return (
     <Motion.article layout initial={{ opacity: 0, y: 16, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: .95 }}
       transition={{ type: 'spring', stiffness: 320, damping: 30, delay: Math.min(n, 8) * .04 }}
@@ -113,15 +125,24 @@ function Card({ it, n }) {
       style={{ background: '#fff', border: `1px solid ${V.line}`, borderRadius: 18, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <div style={{ position: 'relative', aspectRatio: '1', background: TONES[n % 4], display: 'grid', placeItems: 'center' }}>
         {it.image_url ? <img src={it.image_url} alt={it.name} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <BagGlyph />}
-        <span style={{ position: 'absolute', top: 8, left: 8, fontSize: 9, fontWeight: 800, padding: '3px 8px', borderRadius: 999, background: 'rgba(255,255,255,.94)', color: V.green }}>✓ VERIFIED</span>
+        <span style={{ position: 'absolute', top: 8, left: 8, fontSize: 9, fontWeight: 800, padding: '3px 8px', borderRadius: 999, background: 'rgba(255,255,255,.94)', color: review ? V.accent : V.green }}>{review ? (it.status === 'rejected' ? 'NOT APPROVED' : 'IN REVIEW') : '✓ VERIFIED'}</span>
+        {mine && <span style={{ position: 'absolute', top: 8, right: 8, fontSize: 9, fontWeight: 800, padding: '3px 8px', borderRadius: 999, background: V.ink, color: '#fff' }}>YOUR BAG</span>}
       </div>
       <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.3 }}>{it.name}</span>
         <span style={{ fontSize: 12, color: V.muted }}>{it.factory_name}{it.factory_city ? ` · ${it.factory_city}` : ''}</span>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 4 }}>
-          <span style={{ fontSize: 16, fontWeight: 800, color: V.accent }}>${Number(it.price_usd).toFixed(2)}</span>
-          <span style={{ fontSize: 11, fontWeight: 700, color: V.ink2 }}>MOQ {it.moq}</span>
+        {it.description && <span style={{ fontSize: 12, lineHeight: 1.4, color: V.ink2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{it.description}</span>}
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 4 }}>
+          <span style={{ fontSize: price > 0 ? 16 : 13, fontWeight: 800, color: V.accent }}>{price > 0 ? `$${price.toFixed(2)}` : 'Ask for price'}</span>
+          <span style={{ fontSize: 11, fontWeight: 700, color: V.ink2, whiteSpace: 'nowrap' }}>MOQ {it.moq}</span>
         </div>
+        {wa.length >= 7 && (
+          <a href={`https://wa.me/${wa}?text=${waText}`} target="_blank" rel="noopener noreferrer"
+            style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40, borderRadius: 999, background: V.green, color: '#fff', fontSize: 12.5, fontWeight: 800, textDecoration: 'none' }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.3-4.3A9 9 0 1 1 21 12Z" /></svg>
+            Chat on WhatsApp
+          </a>
+        )}
       </div>
     </Motion.article>
   );

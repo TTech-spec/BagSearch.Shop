@@ -10,6 +10,7 @@ import { tourAlreadyDone } from './components/tour/tourState';
 import { DesktopTopBar, MobileTopBar, DesktopHero, MobileHero, PhotoSearchFab, CategoryChips, FilterChips, PastelProductCard, Shelf, SectionHeader, PromoBanner, ResultsHeader, SortSelect, EmptyResults, SkeletonGrid, ShopStyles } from './components/products/Storefront.jsx';
 import heroShoppersImg from './assets/images/onboarding/From Klickpin.com- 1112459545479163582-pin-id-1112459545479163582.webp';
 import sellBannerImg from './assets/images/onboarding/From Klickpin.com- Modern dessert table inspiration that are perfect for beginners who still want an impressive result for your next Pinterest sav.jpg';
+import { arrangeForViewer } from './utils/arrangeProducts';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AuthContext } from './context/AuthContext';
 import { useCart } from './context/CartContext';
@@ -1992,7 +1993,7 @@ export default function Product(){
         const rawSrc = imagesArr.find(u => typeof u === 'string' && u.startsWith('http')) || '';
 
         const sellerId=p.seller_id||p.user_id||'db';
-        return{id:p.id,name:p.name,seller:p.seller_name||'Anonymous Seller',sellerId,sub:`${p.brand} • ${p.condition}`,price:parseFloat(p.price),quantity:qty,lowStock:qty!=null&&qty>0&&qty<5,category:mapCategory(p.category),location:p.location||'all',colors:mappedColors,src:rawSrc?getOptimizedImageUrl(rawSrc,IMG_SIZES.card.width,IMG_SIZES.card.height):'',srcHero:rawSrc?getOptimizedImageUrl(rawSrc,IMG_SIZES.hero.width,IMG_SIZES.hero.height):'',srcRaw:rawSrc,brand:p.brand||'',condition:p.condition||'',description:p.description||'',discountedPrice:p.discounted_price?parseFloat(p.discounted_price):null,discountLabel:p.discount_label||null,whatsapp:p.whatsapp||'',boostRank:boostMap[sellerId]||0};
+        return{id:p.id,name:p.name,seller:p.seller_name||'Anonymous Seller',sellerId,sub:`${p.brand} • ${p.condition}`,price:parseFloat(p.price),quantity:qty,lowStock:qty!=null&&qty>0&&qty<5,category:mapCategory(p.category),location:p.location||'all',colors:mappedColors,src:rawSrc?getOptimizedImageUrl(rawSrc,IMG_SIZES.card.width,IMG_SIZES.card.height):'',srcHero:rawSrc?getOptimizedImageUrl(rawSrc,IMG_SIZES.hero.width,IMG_SIZES.hero.height):'',srcRaw:rawSrc,brand:p.brand||'',condition:p.condition||'',description:p.description||'',discountedPrice:p.discounted_price?parseFloat(p.discounted_price):null,discountLabel:p.discount_label||null,whatsapp:p.whatsapp||'',boostRank:boostMap[sellerId]||0,createdAt:p.created_at||null};
   },[mapCategory]);
   const mapProductRows=useCallback(rows=>(rows||[]).map(r=>mapProductRow(r)),[mapProductRow]);
 
@@ -2221,7 +2222,10 @@ export default function Product(){
   const priceOf=p=>p.discountedPrice||p.price||0;
   const sortedResults=sortBy==='price-asc'?[...budgetFilteredProducts].sort((a,b)=>priceOf(a)-priceOf(b))
     :sortBy==='price-desc'?[...budgetFilteredProducts].sort((a,b)=>priceOf(b)-priceOf(a))
-    :budgetFilteredProducts;
+    // Normal browsing (not a search): the uploader sees their own bags first; everyone
+    // else sees newly uploaded bags in the middle. Boosted sellers keep the top. See utils/arrangeProducts.js.
+    :searchMode?budgetFilteredProducts
+    :arrangeForViewer(budgetFilteredProducts,{viewerId:user?.id||null,ownerOf:p=>p.sellerId,createdOf:p=>p.createdAt,isPinned:p=>p.boostRank>0});
   const chipCategories=CATEGORIES.map(c=>({id:c.id,label:c.id==='all'?'All':c.label}));
   const filterChips=[
     budgetActive&&{key:'budget',label:`₦${budgetMin?Number(budgetMin).toLocaleString():'0'} – ₦${budgetMax?Number(budgetMax).toLocaleString():'any'}`,onEdit:()=>setBudgetOpen(true),onRemove:clearBudget},
