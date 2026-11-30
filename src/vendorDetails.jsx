@@ -1296,7 +1296,6 @@ function MobileVendorProfile({
         @keyframes ldSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
         @keyframes mobileNameGlow{0%,100%{text-shadow:0 2px 12px rgba(200,75,17,0.15)}50%{text-shadow:0 2px 20px rgba(200,75,17,0.3)}}
         @keyframes mobileUnderline{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-        @keyframes mobileSparkle{0%,100%{opacity:0.5;transform:scale(0.7) rotate(0deg)}50%{opacity:1;transform:scale(1.3) rotate(180deg)}}
         @keyframes mobileLetterReveal{from{opacity:0;transform:translateY(8px) rotateX(40deg)}to{opacity:1;transform:translateY(0) rotateX(0deg)}}
       `}</style>
 
@@ -1370,11 +1369,6 @@ function MobileVendorProfile({
                     {ch === ' ' ? ' ' : ch}
                   </span>
                 ))}
-                <span style={{
-                  fontSize: 18, lineHeight: 1,
-                  animation: 'mobileSparkle 2.5s ease-in-out infinite',
-                  display: 'inline-block',
-                }}>👜</span>
               </h1>
               <div style={{
                 height: 3, borderRadius: 3, marginTop: 2,
