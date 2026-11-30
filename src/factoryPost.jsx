@@ -4,6 +4,7 @@ import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { AuthContext } from './context/AuthContext';
 import { supabase } from './services/api';
 import { useSEO } from './hooks/useSEO';
+import GuidedTour from './components/tour/GuidedTour.jsx';
 
 // Factory side of Factory Direct: post a bag, with a live preview of the card
 // buyers will see ("design B"). Inserts into factory_products as 'pending';
@@ -14,6 +15,17 @@ const font = "'Manrope',system-ui,-apple-system,sans-serif";
 const CATS = ['Handbags', 'Totes', 'Backpacks', 'Travel', 'Wholesale'];
 const CODES = [['+86', 'China'], ['+234', 'Nigeria'], ['+852', 'Hong Kong'], ['+90', 'Turkey'], ['+91', 'India'], ['+971', 'UAE'], ['+44', 'UK'], ['+1', 'USA']];
 const DESC_MAX = 300;
+
+// First-visit tour of this page (components/tour/GuidedTour.jsx).
+const TOUR = [
+  { target: '[data-tour="fp-preview"]', radius: 28, eyebrow: 'Welcome', title: 'This is your bag, as buyers see it', body: 'The card on the right updates while you fill in the form below, so you always know how your post will look.' },
+  { target: '[data-tour="fp-photo"]', radius: 18, title: 'Start with a clear photo', body: 'Bags with a bright, sharp photo get far more messages. Tap here to choose one from your phone.' },
+  { target: '[data-tour="fp-name"]', radius: 18, title: 'Give it a short name', body: 'Use the words buyers search for, like "leather tote" or "travel duffel".' },
+  { target: '[data-tour="fp-desc"]', radius: 18, title: 'Describe it', body: 'Material, size and colours. This is optional, but it answers questions before buyers have to ask.' },
+  { target: '[data-tour="fp-price"]', radius: 18, title: 'Price is up to you', body: 'Add your factory price, or leave it empty and buyers will see "Ask for price". The minimum order is required.' },
+  { target: '[data-tour="fp-wa"]', radius: 18, title: 'Your WhatsApp number', body: 'Buyers tap the green button on your bag and message you here, so check the number is right.' },
+  { target: '[data-tour="fp-publish"]', radius: 999, eyebrow: 'Last step', title: 'Publish when you are ready', body: 'BagSearch checks each post before buyers see it. You will find it at the top of Factory Direct while it is in review.' },
+];
 
 const field = { width: '100%', boxSizing: 'border-box', minHeight: 50, padding: '0 14px', borderRadius: 14, border: `1.5px solid ${V.line}`, background: '#fff', font: `600 15px ${font}`, color: V.ink, outline: 'none' };
 const label = { display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13, fontWeight: 700, color: V.ink2 };
@@ -124,7 +136,7 @@ export default function FactoryPost() {
       {/* ── Live preview: the card buyers will see ── */}
       {/* Pinned while you scroll, except on short screens (e.g. keyboard open) where it would crowd the form. */}
       <style>{`.fp-preview{position:sticky;top:0}@media (max-height:600px){.fp-preview{position:static}}`}</style>
-      <div className="fp-preview" style={{ zIndex: 5, background: V.ink, color: '#EDE3D8', borderRadius: '0 0 28px 28px' }}>
+      <div className="fp-preview" data-tour="fp-preview" style={{ zIndex: 5, background: V.ink, color: '#EDE3D8', borderRadius: '0 0 28px 28px' }}>
         <div style={{ maxWidth: 520, margin: '0 auto', padding: '16px 18px 18px', display: 'flex', gap: 16, alignItems: 'center' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.14em', textTransform: 'uppercase', color: '#BFAE9F' }}>Post a bag</div>
@@ -156,19 +168,19 @@ export default function FactoryPost() {
 
       {/* ── Form ── */}
       <main style={{ maxWidth: 520, margin: '0 auto', padding: '18px 18px 150px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 60, padding: '0 14px', borderRadius: 14, border: `2px dashed ${V.lineStrong}`, background: '#fff', cursor: 'pointer', font: `800 14px ${font}`, color: V.ink }}>
+        <label data-tour="fp-photo" style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 60, padding: '0 14px', borderRadius: 14, border: `2px dashed ${V.lineStrong}`, background: '#fff', cursor: 'pointer', font: `800 14px ${font}`, color: V.ink }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={V.ink2} strokeWidth="1.8" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v13H4z" /><circle cx="12" cy="13" r="4" /></svg>
           {file ? 'Change photo' : 'Add a photo'}
           <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: V.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 150 }}>{file ? file.name : 'JPG or PNG'}</span>
           <input type="file" accept="image/*" onChange={e => setFile(e.target.files?.[0] || null)} style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />
         </label>
 
-        <label style={label}>Bag name
+        <label data-tour="fp-name" style={label}>Bag name
           <input style={field} value={f.name} onChange={set('name')} placeholder="e.g. Structured leather tote" aria-invalid={!!show('name')} />
           <Problem text={show('name')} />
         </label>
 
-        <label style={label}>
+        <label data-tour="fp-desc" style={label}>
           <span style={{ display: 'flex', justifyContent: 'space-between' }}><span>Description{optional}</span><span style={{ fontWeight: 600, color: f.description.length >= DESC_MAX ? V.red : V.muted }}>{f.description.length}/{DESC_MAX}</span></span>
           <textarea value={f.description} maxLength={DESC_MAX} rows={3} onChange={set('description')} placeholder="Material, size, colours, what makes it special…" style={{ ...field, padding: '12px 14px', lineHeight: 1.5, resize: 'vertical' }} />
         </label>
@@ -183,7 +195,7 @@ export default function FactoryPost() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
+        <div data-tour="fp-price" style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 10, alignItems: 'start' }}>
           <label style={label}><span>Price (USD){optional}</span>
             <input style={field} inputMode="decimal" value={f.price} onChange={e => set('price')(e.target.value.replace(/[^\d.]/g, ''))} placeholder="Leave empty to hide" aria-invalid={!!show('price')} />
             <Problem text={show('price')} />
@@ -194,7 +206,7 @@ export default function FactoryPost() {
           </label>
         </div>
 
-        <label style={label}>
+        <label data-tour="fp-wa" style={label}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: V.green }}><WaIcon />WhatsApp number</span>
           <span style={{ display: 'flex', gap: 8 }}>
             <select aria-label="Country code" value={f.code} onChange={set('code')} style={{ ...field, width: 104, flex: 'none', padding: '0 8px', cursor: 'pointer' }}>
@@ -228,11 +240,12 @@ export default function FactoryPost() {
           {error && <Motion.p role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ margin: 0, padding: '12px 16px', borderRadius: 14, background: V.redSoft, color: V.red, fontSize: 13.5, fontWeight: 600 }}>{error}</Motion.p>}
         </AnimatePresence>
 
-        <Motion.button type="button" whileTap={!busy ? { scale: 0.98 } : undefined} disabled={busy} onClick={publish} style={{ ...btn(true), minHeight: 56, fontSize: 16, opacity: busy ? 0.7 : 1 }}>
+        <Motion.button type="button" whileTap={!busy ? { scale: 0.98 } : undefined} disabled={busy} onClick={publish} data-tour="fp-publish" style={{ ...btn(true), minHeight: 56, fontSize: 16, opacity: busy ? 0.7 : 1 }}>
           {busy ? 'Posting…' : 'Publish bag'}
         </Motion.button>
         <p style={{ margin: 0, textAlign: 'center', fontSize: 12, color: V.muted }}>BagSearch checks every post before buyers see it.</p>
       </main>
+      <GuidedTour id="post-bag" steps={TOUR} />
     </div>
   );
 }

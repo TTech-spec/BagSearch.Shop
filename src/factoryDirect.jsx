@@ -6,6 +6,7 @@ import { AuthContext } from './context/AuthContext';
 import { supabase } from './services/api';
 import { useSEO } from './hooks/useSEO';
 import { arrangeForViewer } from './utils/arrangeProducts';
+import GuidedTour from './components/tour/GuidedTour.jsx';
 
 // Factory Direct — bag makers post, buyers & resellers browse.
 // Data: supabase table `factory_products` (see supabase/migrations/20261124_factory_direct.sql).
@@ -13,6 +14,16 @@ const V = { bg:'#FAF6F1', ink:'#1C1410', ink2:'#54443A', muted:'#75625A', line:'
 const font = "'Manrope',system-ui,-apple-system,sans-serif";
 const FACTORY_CATEGORIES = ['Handbags', 'Totes', 'Backpacks', 'Travel', 'Wholesale'];
 const TONES = ['#EFE6DC', '#F2E3D3', '#E6E1DA', '#F6E6DA'];
+
+// First-visit tour (components/tour/GuidedTour.jsx). Steps whose target isn't on the page are skipped,
+// so buyers don't see the "Post a bag" step and an empty list skips the bag steps.
+const TOUR = [
+  { target: '[data-tour="fd-hero"]', radius: 24, eyebrow: 'Welcome', title: 'Buy straight from the factory', body: 'Factory Direct is where bag makers post their own bags. Every factory is checked by BagSearch first.' },
+  { target: '[data-tour="fd-cats"]', radius: 999, title: 'Pick a type of bag', body: 'Tap a category to see only handbags, totes, backpacks, travel bags or wholesale lots.' },
+  { target: '[data-tour="fd-card"]', radius: 20, title: 'Each card is one bag', body: 'You see the factory, its price and MOQ: the smallest number of pieces you can order. No price means you ask the factory.' },
+  { target: '[data-tour="fd-card"] a[href^="https://wa.me"]', radius: 999, title: 'Message the factory', body: 'Tap Chat on WhatsApp to talk to the factory directly about price, colours and delivery.' },
+  { target: '[data-tour="fd-post"]', radius: 999, eyebrow: 'For factories', title: 'Post your own bags here', body: 'Add a photo, a name and your WhatsApp number. Your bag appears after BagSearch approves it.' },
+];
 
 const BagGlyph = ({ size = 48 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={V.ink2} strokeWidth="1.4" aria-hidden="true"><path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
@@ -55,6 +66,10 @@ export default function FactoryDirect() {
     { viewerId: user?.id || null, ownerOf: i => i.factory_id, createdOf: i => i.created_at },
   );
 
+  // Point the tour at a bag that has a WhatsApp button if there is one, else the first bag.
+  const withWa = shown.findIndex(i => String(i.whatsapp || '').replace(/\D/g, '').length >= 7);
+  const tourIndex = withWa >= 0 ? withWa : 0;
+
   return (
     <div ref={hero} style={{ minHeight: '100dvh', background: V.bg, color: V.ink, fontFamily: font }}>
       <main style={{ maxWidth: 1100, margin: '0 auto', padding: '20px 18px 130px' }}>
@@ -64,19 +79,19 @@ export default function FactoryDirect() {
             <h1 style={{ margin: '2px 0 0', fontSize: 26, fontWeight: 800, letterSpacing: '-.03em' }}>Factory Direct</h1>
           </div>
           {isFactory && (
-            <Motion.button whileTap={{ scale: .97 }} onClick={() => navigate('/factory/post')}
+            <Motion.button whileTap={{ scale: .97 }} onClick={() => navigate('/factory/post')} data-tour="fd-post"
               style={{ minHeight: 44, padding: '0 18px', borderRadius: 999, border: 0, background: V.accent, color: '#fff', font: `800 13px ${font}`, cursor: 'pointer' }}>+ Post a bag</Motion.button>
           )}
         </header>
 
-        <section className="fd-hero" style={{ borderRadius: 22, padding: '20px 20px 22px', background: V.dark, color: '#EDE3D8', display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 18 }}>
+        <section className="fd-hero" data-tour="fd-hero" style={{ borderRadius: 22, padding: '20px 20px 22px', background: V.dark, color: '#EDE3D8', display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 18 }}>
           <span style={{ alignSelf: 'flex-start', fontSize: 10, fontWeight: 800, letterSpacing: '.1em', padding: '4px 10px', borderRadius: 999, background: V.accent, color: '#fff' }}>FROM THE MAKER</span>
           <span style={{ fontSize: 20, fontWeight: 800, color: '#fff', lineHeight: 1.25, maxWidth: 420 }}>Buy straight from verified bag factories</span>
           <span style={{ fontSize: 13, lineHeight: 1.55, color: '#BFAE9F', maxWidth: 440 }}>Factory prices, in bulk or single pieces. Every factory is checked by BagSearch before it can post.</span>
         </section>
 
         <LayoutGroup>
-          <div role="tablist" aria-label="Categories" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, marginBottom: 14, scrollbarWidth: 'none' }}>
+          <div role="tablist" aria-label="Categories" data-tour="fd-cats" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4, marginBottom: 14, scrollbarWidth: 'none' }}>
             {['All', ...FACTORY_CATEGORIES].map(c => (
               <button key={c} role="tab" aria-selected={c === cat} onClick={() => setCat(c)}
                 style={{ position: 'relative', flex: 'none', minHeight: 38, padding: '0 16px', borderRadius: 999, border: `1px solid ${c === cat ? V.ink : V.line}`, background: '#fff', color: c === cat ? '#fff' : V.ink2, font: `700 13px ${font}`, cursor: 'pointer', transition: 'color .2s' }}>
@@ -100,11 +115,12 @@ export default function FactoryDirect() {
         ) : (
           <Grid>
             <AnimatePresence mode="popLayout">
-              {shown.map((it, n) => <Card key={it.id} it={it} n={n} mine={!!user?.id && it.factory_id === user.id} />)}
+              {shown.map((it, n) => <Card key={it.id} it={it} n={n} mine={!!user?.id && it.factory_id === user.id} tourTarget={n === tourIndex} />)}
             </AnimatePresence>
           </Grid>
         )}
       </main>
+      <GuidedTour id="factory-direct" steps={TOUR} ready={items !== null} />
     </div>
   );
 }
@@ -113,13 +129,13 @@ function Grid({ children }) {
   return <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(160px, 45%), 1fr))', gap: 12 }}>{children}</div>;
 }
 
-function Card({ it, n, mine }) {
+function Card({ it, n, mine, tourTarget }) {
   const price = Number(it.price_usd);
   const wa = String(it.whatsapp || '').replace(/\D/g, '');
   const waText = encodeURIComponent(`Hello, I saw "${it.name}" on BagSearch Factory Direct. Is it available?`);
   const review = mine && it.status !== 'approved';
   return (
-    <Motion.article layout initial={{ opacity: 0, y: 16, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: .95 }}
+    <Motion.article layout data-tour={tourTarget ? 'fd-card' : undefined} initial={{ opacity: 0, y: 16, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: .95 }}
       transition={{ type: 'spring', stiffness: 320, damping: 30, delay: Math.min(n, 8) * .04 }}
       whileHover={{ y: -4, boxShadow: '0 16px 32px rgba(28,20,16,.12)' }}
       style={{ background: '#fff', border: `1px solid ${V.line}`, borderRadius: 18, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
