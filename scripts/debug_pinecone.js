@@ -1,6 +1,11 @@
 import axios from 'axios';
 
-const PINECONE_API_KEY = 'pcsk_3CYBJh_Q1cP5VALa2g6W9v9mCEHYcuTY26jfeRB3hJNPWSeZUpKPThGpSRvReoT6bmaavr';
+// Never put the key in this file: set it in your shell, e.g. PINECONE_API_KEY=... node scripts/debug_pinecone.js
+const PINECONE_API_KEY = process.env.PINECONE_API_KEY;
+if (!PINECONE_API_KEY) {
+  console.error('PINECONE_API_KEY environment variable is not set');
+  process.exit(1);
+}
 const endpoints = [
   'https://api.pinecone.io/models',
   'https://api.pinecone.io/embed',
