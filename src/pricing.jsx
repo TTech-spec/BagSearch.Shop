@@ -123,8 +123,10 @@ export default function Pricing() {
       userId: user.id || '',
       onSuccess: (response) => {
         setPaying(null);
-        alert(`🎉 Welcome to BagSearch ${plan.name}! Your subscription is now active.\n\nTransaction ref: ${response.tx_ref}`);
-        // TODO: Update user's plan in Supabase
+        // The plan is activated on the server once Flutterwave confirms the payment.
+        alert(response.activated
+          ? `🎉 Welcome to BagSearch ${plan.name}! Your plan is active until ${new Date(response.expiresAt).toLocaleDateString()}.\n\nTransaction ref: ${response.tx_ref}`
+          : `Payment received. Your ${plan.name} plan will be active within a few minutes.\n\nTransaction ref: ${response.tx_ref}`);
         navigate('/seller-listing');
       },
       onClose: () => { setPaying(null); },

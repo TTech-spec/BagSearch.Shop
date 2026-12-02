@@ -13,6 +13,7 @@
  *   SUPABASE_SERVICE_KEY     — Supabase service role key (not anon key)
  */
 import { createClient } from '@supabase/supabase-js';
+import { activateFromTransaction } from './_subscription.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -29,7 +30,7 @@ export default async function handler(req, res) {
 
   const SECRET_KEY = process.env.FLUTTERWAVE_SECRET_KEY;
   const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY;
+  const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
 
   if (!SECRET_KEY || !SUPABASE_URL || !SUPABASE_KEY) {
     console.error('Missing env vars for webhook processing');
@@ -63,42 +64,14 @@ export default async function handler(req, res) {
     const amount = tx.amount;
     const meta = tx.meta || {};
 
-    // ── 3. Handle subscription payments ────────────────────────────────────
+    // ── 3. Handle subscription payments (shared logic in _subscription.js) ──
     if (txRef.startsWith('BS-SUB-')) {
-      const parts = txRef.split('-'); // BS-SUB-{plan}-{userId}-{timestamp}
-      const plan = parts[2];
-      const userId = parts[3];
-
-      if (plan && userId) {
-        const expiresAt = new Date();
-        expiresAt.setMonth(expiresAt.getMonth() + 1);
-
-        // Upsert subscription
-        await supabase.from('seller_subscriptions').upsert({
-          user_id: userId,
-          plan,
-          status: 'active',
-          flutterwave_tx_ref: txRef,
-          flutterwave_tx_id: String(tx.id),
-          amount,
-          started_at: new Date().toISOString(),
-          expires_at: expiresAt.toISOString(),
-          updated_at: new Date().toISOString(),
-        }, { onConflict: 'user_id' });
-
-        // Record payment
-        await supabase.from('payments').upsert({
-          user_id: userId,
-          payment_type: 'subscription',
-          plan,
-          amount,
-          flutterwave_tx_ref: txRef,
-          flutterwave_tx_id: String(tx.id),
-          flutterwave_status: 'successful',
-        }, { onConflict: 'flutterwave_tx_ref', ignoreDuplicates: true });
-
-        console.log(`✅ Subscription activated: ${plan} for user ${userId}`);
+      const result = await activateFromTransaction(supabase, tx);
+      if (!result.ok) {
+        console.warn('Subscription payment not applied:', { txRef, amount, reason: result.reason });
+        return res.status(200).json({ status: 'ignored', reason: result.reason });
       }
+      console.log(`✅ Subscription ${result.duplicate ? 'already active' : 'activated'}: ${result.plan} for user ${result.userId}`);
     }
 
     // ── 4. Handle product purchase payments ─────────────────────────────────
@@ -143,7 +116,8 @@ export default async function handler(req, res) {
 
   } catch (err) {
     console.error('Webhook processing error:', err);
-    // Return 200 so Flutterwave doesn't keep retrying
-    return res.status(200).json({ status: 'error', message: err.message });
+    // 500 so Flutterwave retries later: a paid plan must not be lost to a brief
+    // database error. Retries are safe (duplicates are detected above).
+    return res.status(500).json({ status: 'error' });
   }
 }

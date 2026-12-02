@@ -168,7 +168,7 @@ export async function payForSubscription({
     customizations: {
       title: 'BagSearch Seller Plan',
       description: `${plan.charAt(0).toUpperCase() + plan.slice(1)} Plan — Monthly Subscription`,
-      logo: 'https://www.bagsearch.shop/logo192.png',
+      logo: 'https://www.bagsearch.shop/pwa-192x192.png',
     },
     meta: {
       plan,
@@ -177,38 +177,19 @@ export async function payForSubscription({
     },
     callback: async (response) => {
       if (response.status === 'successful' || response.status === 'completed') {
+        // The plan is activated on the server, after Flutterwave confirms the
+        // payment (api/verify-subscription.js, and the webhook as a backup).
+        // The browser never writes the plan itself.
+        let activation = { ok: false };
         try {
-          const { data: { user: authUser } } = await supabase.auth.getUser();
-          if (authUser) {
-            const expiresAt = new Date();
-            expiresAt.setMonth(expiresAt.getMonth() + 1);
-
-            // Upsert subscription
-            await supabase.from('seller_subscriptions').upsert({
-              user_id: authUser.id,
-              plan,
-              status: 'active',
-              flutterwave_tx_ref: txRef,
-              flutterwave_tx_id: response.transaction_id?.toString() || '',
-              amount,
-              started_at: new Date().toISOString(),
-              expires_at: expiresAt.toISOString(),
-              updated_at: new Date().toISOString(),
-            }, { onConflict: 'user_id' });
-
-            // Record payment
-            await supabase.from('payments').insert({
-              user_id: authUser.id,
-              payment_type: 'subscription',
-              plan,
-              amount,
-              flutterwave_tx_ref: txRef,
-              flutterwave_tx_id: response.transaction_id?.toString() || '',
-              flutterwave_status: response.status,
-            });
-          }
-        } catch (err) { console.warn('Subscription record failed:', err); }
-        onSuccess?.(response);
+          const r = await fetch('/api/verify-subscription', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ transaction_id: response.transaction_id }),
+          });
+          activation = await r.json().catch(() => ({ ok: false }));
+        } catch (err) { console.warn('Plan activation check failed; the webhook will activate it:', err); }
+        onSuccess?.({ ...response, activated: !!activation.ok, expiresAt: activation.expiresAt });
       }
     },
     onclose: () => { onClose?.(); },

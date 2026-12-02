@@ -1952,8 +1952,8 @@ export default function Product(){
       // ── Fetch active subscriptions for product boosting ──
       let boostMap={};// userId → boost rank (premium=2, pro=1, free=0)
       try{
-        const now=new Date().toISOString();
-        const{data:subs}=await supabase.from('seller_subscriptions').select('user_id,plan,status,expires_at').eq('status','active').gte('expires_at',now);
+        // Public read of who is on Pro/Premium (supabase/migrations/20261202_secure_subscriptions.sql).
+        const{data:subs}=await supabase.rpc('active_seller_boosts');
         if(subs){subs.forEach(s=>{boostMap[s.user_id]=s.plan==='premium'?2:s.plan==='pro'?1:0;});}
       }catch(e){console.warn('Could not fetch subscriptions for boosting:',e);}
 
