@@ -1,0 +1,121 @@
+<title>BagSearch Pricing Tags</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: plans are luggage tags in a swipe row; each tag has a different interactive button concept */
+:root{
+  --bg:#efe9e1; --fg:#1d1a17; --muted:#6f6760; --line:#d9d0c4;
+  --leather:#7a4b2a; --leather-2:#a8693b; --brass:#c9a04a; --brass-2:#f0d38a; --green:#0f6b4f; --tag:#fffaf2;
+  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171412;--fg:#f2eee9;--muted:#a69d94;--line:#3a332d;--tag:#241f1b;--green:#4cc49a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171412;--fg:#f2eee9;--muted:#a69d94;--line:#3a332d;--tag:#241f1b;--green:#4cc49a;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 56px}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(1.8rem,5vw,2.8rem);margin:0;line-height:1.05;text-wrap:balance}
+.lead{color:var(--muted);margin:0;max-width:60ch;line-height:1.5}
+.tags{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:26px;align-items:start}
+.tag{position:relative;background:var(--tag);border:1px solid var(--line);border-radius:18px 18px 18px 18px;padding:44px 20px 22px;display:flex;flex-direction:column;gap:12px;min-width:0;
+  clip-path:polygon(18% 0,82% 0,100% 9%,100% 100%,0 100%,0 9%);transform-origin:50% -30px;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+.tag:hover{transform:rotate(-1.5deg)}
+.tag::before{content:"";position:absolute;top:14px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 4px var(--brass)}
+.tag.pro{background:linear-gradient(160deg,var(--leather-2),var(--leather));color:#fff8ee;border-color:transparent}
+.tag.pro .muted,.tag.pro li{color:#f3e2cf}
+.kicker{font:600 .7rem var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--brass)}
+.tag.pro .kicker{color:var(--brass-2)}
+.name{font-family:var(--display);font-weight:800;font-size:1.7rem;margin:0}
+.price{font-family:var(--display);font-weight:800;font-size:2.4rem;font-variant-numeric:tabular-nums;line-height:1}
+.price small{font:500 .85rem var(--body);opacity:.75}
+.muted{color:var(--muted);font-size:.82rem;margin:0}
+ul{margin:0;padding-left:18px;font-size:.88rem;line-height:1.7}
+.concept{font-size:.75rem;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px;line-height:1.45}
+.tag.pro .concept{border-color:rgba(255,255,255,.3);color:#f3e2cf}
+
+/* 1. Zip-pull slider */
+.zip{position:relative;height:58px;border-radius:999px;background:repeating-linear-gradient(90deg,var(--brass) 0 6px,transparent 6px 10px) center/100% 6px no-repeat, rgba(0,0,0,.25);overflow:hidden;touch-action:none;user-select:none}
+.zip .fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--green)}
+.zip .txt{position:absolute;inset:0;display:grid;place-items:center;font:600 .9rem var(--body);color:#fff;letter-spacing:.02em;pointer-events:none}
+.zip .pull{position:absolute;top:5px;left:5px;width:64px;height:48px;border-radius:12px 999px 999px 12px;background:linear-gradient(180deg,var(--brass-2),var(--brass));box-shadow:0 3px 8px rgba(0,0,0,.35);cursor:grab;display:grid;place-items:center;color:#4a3410;font-weight:800}
+.zip.done .txt{color:#fff}
+/* 2. Hold to boost */
+.hold{position:relative;border:0;width:100%;height:58px;border-radius:16px;background:var(--fg);color:var(--bg);font:600 .95rem var(--body);cursor:pointer;overflow:hidden;user-select:none;touch-action:none}
+.hold .bar{position:absolute;inset:0 auto 0 0;width:0;background:var(--brass);transition:width .15s linear}
+.hold span{position:relative}
+.hold.done{background:var(--green);color:#fff}
+.rocket{display:inline-block;transition:transform .3s}
+.hold.go .rocket{transform:translateY(-3px)}
+/* 3. Stamp */
+.stampbtn{position:relative;border:2px solid var(--fg);background:transparent;color:var(--fg);width:100%;height:58px;border-radius:14px;font:800 1rem var(--display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer;overflow:visible}
+.stampbtn .ink{position:absolute;right:-8px;top:-18px;padding:4px 10px;border:3px solid #c0392b;color:#c0392b;border-radius:8px;font:800 .8rem var(--display);transform:rotate(14deg) scale(2.5);opacity:0;pointer-events:none}
+.stampbtn.done .ink{animation:stamp .35s cubic-bezier(.2,1.4,.5,1) forwards}
+@keyframes stamp{to{opacity:1;transform:rotate(14deg) scale(1)}}
+.stampbtn:active{transform:translateY(2px)}
+button:focus-visible,.zip .pull:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+
+.boostbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--tag);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.boostbar b{font-family:var(--display);font-size:1.1rem}
+.chip{font:600 .75rem var(--body);background:var(--brass);color:#3c2a0c;padding:4px 10px;border-radius:999px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+  <div>
+    <h1>Pick a tag. Sell more bags.</h1>
+    <p class="lead">Each plan is a luggage tag hanging from a brass ring. Each button is a different idea to try. They all work, so go ahead and play with them.</p>
+  </div>
+
+  <div class="tags">
+    <article class="tag">
+      <span class="kicker">Starter</span>
+      <p class="name">Free</p>
+      <div class="price">₦0</div>
+      <ul><li>5 bags listed</li><li>1 video a day</li></ul>
+      <button class="stampbtn" id="b-free">Start selling<span class="ink">You're in</span></button>
+      <p class="concept"><b>Button idea: Rubber stamp.</b> Tap it and a red "You're in" stamp slams onto the tag.</p>
+    </article>
+
+    <article class="tag pro">
+      <span class="kicker">Most sellers pick this</span>
+      <p class="name">Pro</p>
+      <div class="price">₦1,000 <small>/ month</small></div>
+      <ul><li>Unlimited bags</li><li>Verified seller badge</li><li>Search Boost</li></ul>
+      <div class="zip" id="zip"><div class="fill"></div><div class="txt">Slide to unzip Pro ›››</div><div class="pull" tabindex="0" role="slider" aria-label="Slide to get Pro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">⟫</div></div>
+      <p class="concept"><b>Button idea: Zip pull.</b> Drag the brass zipper across to "unzip" Pro. Slide-to-pay also prevents paying by mistake.</p>
+    </article>
+
+    <article class="tag">
+      <span class="kicker">Top of BagSearch</span>
+      <p class="name">Premium</p>
+      <div class="price">₦5,000 <small>/ month</small></div>
+      <ul><li>Everything in Pro</li><li>Home page spot</li><li>Weekly sales report</li></ul>
+      <button class="hold" id="hold"><div class="bar"></div><span>Hold to boost to the top <span class="rocket">↑</span></span></button>
+      <p class="concept"><b>Button idea: Press and hold.</b> Keep your finger down. The bar fills with brass and the plan locks in.</p>
+    </article>
+  </div>
+
+  <div class="boostbar">
+    <span class="chip">7 days</span>
+    <div style="flex:1;min-width:180px"><b>Just want a quick push?</b><div class="muted">Boost all your bags to the top for one week.</div></div>
+    <b style="font-size:1.4rem">₦400</b>
+  </div>
+</div>
+
+<script>
+// Zip pull
+(()=>{const z=document.getElementById('zip'),p=z.querySelector('.pull'),f=z.querySelector('.fill'),t=z.querySelector('.txt');
+let drag=false,sx=0,x=0;const max=()=>z.clientWidth-p.offsetWidth-10;
+const set=v=>{x=Math.max(0,Math.min(max(),v));p.style.left=(5+x)+'px';f.style.width=(x+40)+'px';p.setAttribute('aria-valuenow',Math.round(x/max()*100))};
+const done=()=>{set(max());z.classList.add('done');t.textContent='✓ Pro unlocked. Opening payment…'};
+p.addEventListener('pointerdown',e=>{if(z.classList.contains('done'))return;drag=true;sx=e.clientX-x;p.setPointerCapture(e.pointerId)});
+p.addEventListener('pointermove',e=>{if(drag)set(e.clientX-sx)});
+p.addEventListener('pointerup',()=>{drag=false;if(x>max()*.9)done();else{p.style.transition=f.style.transition='all .3s';set(0);setTimeout(()=>p.style.transition=f.style.transition='',300)}});
+p.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='Enter')done()});})();
+// Hold
+(()=>{const h=document.getElementById('hold'),bar=h.querySelector('.bar'),lbl=h.querySelector('span');let t,pct=0;
+const stop=()=>{clearInterval(t);h.classList.remove('go');if(pct<100){pct=0;bar.style.width='0'}};
+h.addEventListener('pointerdown',()=>{if(pct>=100)return;h.classList.add('go');t=setInterval(()=>{pct+=4;bar.style.width=pct+'%';if(pct>=100){clearInterval(t);h.classList.add('done');lbl.textContent='✓ Premium locked in'}},40)});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>h.addEventListener(ev,stop));
+h.addEventListener('keydown',e=>{if(e.key==='Enter'){pct=100;bar.style.width='100%';h.classList.add('done');lbl.textContent='✓ Premium locked in'}});})();
+// Stamp
+document.getElementById('b-free').addEventListener('click',e=>e.currentTarget.classList.add('done'));
+</script>
