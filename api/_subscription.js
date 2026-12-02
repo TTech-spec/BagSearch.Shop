@@ -4,9 +4,15 @@
 // A seller plan is only ever activated here, on the server, from a payment that
 // Flutterwave itself confirms. The browser can't write seller_subscriptions.
 
-export const PLAN_PRICES = { pro: 1000, premium: 5000 }; // ₦ per month — keep in sync with src/pricing.jsx
+// ₦ per term — keep in sync with src/pricing.jsx (PRICES).
+// m1 = 1 month, m3 = 3 months, m12 = 1 year, w1 = 1 week (a cheap Pro trial / boost).
+export const PLAN_PRICES = {
+  pro: { m1: 1000, m3: 2700, m12: 10000, w1: 400 },
+  premium: { m1: 5000, m3: 13500, m12: 50000 },
+};
 
-const REF_RE = /^BS-SUB-(pro|premium)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-\d+$/i;
+// BS-SUB-<plan>[_<term>]-<user uuid>-<timestamp>. No term = 1 month (older payments).
+const REF_RE = /^BS-SUB-(pro|premium)(?:_(m1|m3|m12|w1))?-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-\d+$/i;
 
 /** Ask Flutterwave for the real status of a transaction. Returns its data, or null if not a successful payment. */
 export async function verifyWithFlutterwave(transactionId, secretKey) {
@@ -26,10 +32,13 @@ export async function activateFromTransaction(supabase, tx) {
   const m = txRef.match(REF_RE);
   if (!m) return { ok: false, reason: 'not a subscription payment' };
   const plan = m[1].toLowerCase();
-  const userId = m[2].toLowerCase();
+  const term = (m[2] || 'm1').toLowerCase();
+  const userId = m[3].toLowerCase();
+  const price = PLAN_PRICES[plan][term];
+  if (!price) return { ok: false, reason: 'not a subscription payment' };
 
   // The price is checked here: a payment for less than the plan costs never activates it.
-  if ((tx.currency || 'NGN') !== 'NGN' || Number(tx.amount) < PLAN_PRICES[plan]) {
+  if ((tx.currency || 'NGN') !== 'NGN' || Number(tx.amount) < price) {
     return { ok: false, reason: 'amount does not match the plan' };
   }
 
@@ -40,11 +49,12 @@ export async function activateFromTransaction(supabase, tx) {
     return { ok: true, duplicate: true, plan, userId, expiresAt: current.expires_at }; // already applied
   }
 
-  // Renewing the same plan early adds a month on top of the time already paid for.
+  // Renewing the same plan early adds the new time on top of the time already paid for.
   const now = new Date();
   const stillRunning = current?.expires_at && new Date(current.expires_at) > now && current.plan === plan;
   const expiresAt = stillRunning ? new Date(current.expires_at) : new Date(now);
-  expiresAt.setMonth(expiresAt.getMonth() + 1);
+  if (term === 'w1') expiresAt.setDate(expiresAt.getDate() + 7);
+  else expiresAt.setMonth(expiresAt.getMonth() + Number(term.slice(1)));
 
   const { error: subErr } = await supabase.from('seller_subscriptions').upsert({
     user_id: userId,
@@ -70,5 +80,5 @@ export async function activateFromTransaction(supabase, tx) {
   }, { onConflict: 'flutterwave_tx_ref', ignoreDuplicates: true });
   if (payErr) console.warn('Payment record not saved (plan is still active):', payErr.message);
 
-  return { ok: true, plan, userId, expiresAt: expiresAt.toISOString() };
+  return { ok: true, plan, term, userId, expiresAt: expiresAt.toISOString() };
 }

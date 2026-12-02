@@ -1,331 +1,328 @@
-import { useState, useContext } from 'react';
+import { useState, useContext, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion as Motion } from 'framer-motion';
+import { ThemeProvider, createTheme } from '@mui/material/styles';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import LinearProgress from '@mui/material/LinearProgress';
+import Accordion from '@mui/material/Accordion';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import Snackbar from '@mui/material/Snackbar';
+import Alert from '@mui/material/Alert';
+import Skeleton from '@mui/material/Skeleton';
+import { ChevronDown, Eye, ShoppingBag, Rocket, Check, BadgeCheck, Zap, ArrowLeft } from 'lucide-react';
 import { AuthContext } from './context/AuthContext';
 import LogoIcon from './components/Logo.jsx';
 import { useSEO } from './hooks/useSEO';
 import { payForSubscription } from './components/FlutterwavePayment';
+import { supabase } from './services/api';
+import { Card } from './components/ui/card.jsx';
+import { Badge } from './components/ui/badge.jsx';
+import { ShimmerButton } from './components/ui/shimmer-button.jsx';
+import CountUp from './components/ui/CountUp.jsx';
 
-// ─── Colors ──────────────────────────────────────────────────────────────────
 const C = {
-  primary:'#c84b11', primaryLight:'#f97316', primaryBg:'#fde8d8',
-  success:'#16a34a', successBg:'#dcfce7',
-  text:'#1a0a00', textMid:'#5c3317', textMuted:'#9a6348',
-  border:'#f0d9cc', borderLight:'#f7ece4',
-  surface:'#ffffff', surfaceDim:'#fdf8f5',
+  primary: '#c84b11', primaryLight: '#f97316', primaryBg: '#fde8d8',
+  text: '#1a0a00', textMid: '#5c3317', textMuted: '#9a6348',
+  border: '#f0d9cc', purple: '#7c3aed',
 };
 
-// ─── Plan definitions ────────────────────────────────────────────────────────
-const PLANS = [
-  {
-    id: 'free',
-    name: 'Free',
-    price: 0,
-    period: 'Forever',
-    description: 'Get started selling on BagSearch',
-    badge: null,
-    color: C.textMid,
-    bg: '#f8f4f1',
-    features: [
-      { text: '1 video upload per day', included: true },
-      { text: '5 product listings', included: true },
-      { text: 'Seller profile page', included: true },
-      { text: 'WhatsApp integration', included: true },
-      { text: 'Search boost', included: false },
-      { text: 'Featured badge', included: false },
-      { text: 'Priority support', included: false },
-      { text: 'Analytics dashboard', included: false },
-    ],
-  },
-  {
-    id: 'pro',
-    name: 'Pro',
-    price: 1000,
-    period: '/month',
-    description: 'For growing sellers who want more reach',
-    badge: 'POPULAR',
-    color: C.primary,
-    bg: '#fff7f2',
-    features: [
-      { text: 'Unlimited video uploads', included: true },
-      { text: 'Unlimited product listings', included: true },
-      { text: 'Seller profile page', included: true },
-      { text: 'WhatsApp integration', included: true },
-      { text: 'Search boost', included: true },
-      { text: 'Featured badge', included: false },
-      { text: 'Priority support', included: false },
-      { text: 'Basic analytics', included: true },
-    ],
-  },
-  {
-    id: 'premium',
-    name: 'Premium',
-    price: 5000,
-    period: '/month',
-    description: 'For top sellers who want maximum visibility',
-    badge: 'BEST VALUE',
-    color: '#7c3aed',
-    bg: '#f5f0ff',
-    features: [
-      { text: 'Unlimited video uploads', included: true },
-      { text: 'Unlimited product listings', included: true },
-      { text: 'Seller profile page', included: true },
-      { text: 'WhatsApp integration', included: true },
-      { text: 'Top search placement', included: true },
-      { text: 'Featured seller badge ✨', included: true },
-      { text: 'Priority support', included: true },
-      { text: 'Full analytics dashboard', included: true },
-    ],
-  },
+// ₦ per term. Must match PLAN_PRICES in api/_subscription.js (the server checks the amount).
+const PRICES = {
+  pro: { m1: 1000, m3: 2700, m12: 10000, w1: 400 },
+  premium: { m1: 5000, m3: 13500, m12: 50000 },
+};
+const TERMS = [
+  { id: 'm1', label: 'Monthly', unit: '/month', note: null },
+  { id: 'm3', label: '3 months', unit: '/3 months', note: 'Save 10%' },
+  { id: 'm12', label: 'Yearly', unit: '/year', note: '2 months free' },
 ];
+const FREE_LISTINGS = 5;
 
-// ─── Icons ───────────────────────────────────────────────────────────────────
-const CheckIcon = ({ color = C.success }) => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.5}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"/>
-  </svg>
-);
-const XIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d4a08a" strokeWidth={2}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"/>
-  </svg>
-);
+const PLANS = {
+  pro: { name: 'Pro', color: C.primary, gradient: `linear-gradient(135deg, ${C.primary}, ${C.primaryLight})`,
+    perks: ['Unlimited bags and videos', 'Search Boost: show up higher', 'Verified seller badge', 'Basic analytics'] },
+  premium: { name: 'Premium', color: C.purple, gradient: `linear-gradient(135deg, ${C.purple}, #a855f7)`,
+    perks: ['Everything in Pro', 'Top of search and the home page', 'Featured seller badge', 'Full analytics and priority support'] },
+};
+
+const muiTheme = createTheme({
+  palette: { primary: { main: C.primary } },
+  shape: { borderRadius: 12 },
+  typography: { fontFamily: "'Plus Jakarta Sans','Outfit',system-ui,-apple-system,sans-serif" },
+});
+
+const naira = (n) => `₦${n.toLocaleString()}`;
+const DAY = 864e5;
+
+/** The seller's last 7 days: views per day, bags listed, current plan. */
+function useWeek(userId) {
+  const [s, setS] = useState({ loading: !!userId, views: [], bags: 0, plan: 'free', expiresAt: null });
+  useEffect(() => {
+    if (!userId) return;
+    let off = false;
+    (async () => {
+      const since = new Date(Date.now() - 7 * DAY);
+      since.setHours(0, 0, 0, 0);
+      const [{ data: products }, { data: sub }] = await Promise.all([
+        supabase.from('products').select('id').or(`user_id.eq.${userId},seller_id.eq.${userId}`),
+        supabase.from('seller_subscriptions').select('plan,status,expires_at').eq('user_id', userId).maybeSingle(),
+      ]);
+      const ids = (products || []).map((p) => p.id);
+      const { data: views } = ids.length
+        ? await supabase.from('product_views').select('viewed_at').in('product_id', ids).gte('viewed_at', since.toISOString()).limit(20000)
+        : { data: [] };
+      const days = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(since.getTime() + (i + 1) * DAY);
+        return { label: d.toLocaleDateString('en-NG', { weekday: 'short' }), start: d.setHours(0, 0, 0, 0), n: 0 };
+      });
+      (views || []).forEach((v) => {
+        const t = new Date(v.viewed_at).getTime();
+        const day = days.findLast((d) => t >= d.start);
+        if (day) day.n += 1;
+      });
+      const active = sub?.status === 'active' && (!sub.expires_at || new Date(sub.expires_at) > new Date());
+      if (!off) setS({ loading: false, views: days, bags: ids.length, plan: active ? sub.plan : 'free', expiresAt: active ? sub.expires_at : null });
+    })().catch(() => !off && setS((x) => ({ ...x, loading: false })));
+    return () => { off = true; };
+  }, [userId]);
+  return s;
+}
+
+function WeekPanel({ week, signedIn, onSignIn }) {
+  const total = week.views.reduce((a, d) => a + d.n, 0);
+  const max = Math.max(1, ...week.views.map((d) => d.n));
+  const used = Math.min(week.bags, FREE_LISTINGS);
+
+  if (!signedIn) {
+    return (
+      <Card className="p-5 border-[#f0d9cc]">
+        <p className="m-0 text-[15px] font-bold" style={{ color: C.text }}>See how your shop is doing</p>
+        <p className="mt-1 mb-4 text-[13px]" style={{ color: C.textMuted }}>Sign in to see your views this week and which plan fits you.</p>
+        <button onClick={onSignIn} className="rounded-xl border-2 px-4 py-2 text-sm font-bold" style={{ borderColor: C.border, color: C.textMid }}>Sign in</button>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="p-5 border-[#f0d9cc]">
+      <div className="flex items-center justify-between gap-2">
+        <p className="m-0 text-[15px] font-extrabold" style={{ color: C.text }}>Your shop this week</p>
+        <Badge variant="secondary" className="capitalize">{week.plan} plan</Badge>
+      </div>
+
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        {[
+          { icon: Eye, label: 'views', value: total },
+          { icon: ShoppingBag, label: 'bags listed', value: week.bags },
+          { icon: Zap, label: week.plan === 'free' ? 'free slots used' : 'boost', value: week.plan === 'free' ? `${used}/${FREE_LISTINGS}` : 'On' },
+        ].map(({ icon, label, value }) => (
+          <div key={label} className="rounded-xl px-2 py-3 text-center" style={{ background: '#fdf3ec' }}>
+            {(() => { const I = icon; return <I size={16} className="mx-auto mb-1" color={C.primary} />; })()}
+            <div className="text-xl font-black tabular-nums" style={{ color: C.text }}>
+              {week.loading ? <Skeleton width={36} sx={{ mx: 'auto' }} /> : typeof value === 'number' ? <CountUp value={value} /> : value}
+            </div>
+            <div className="text-[11px]" style={{ color: C.textMuted }}>{label}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-4 flex h-20 items-end gap-1.5" role="img" aria-label={`Views per day this week, ${total} in total`}>
+        {week.views.map((d, i) => (
+          <div key={i} className="flex flex-1 flex-col items-center gap-1">
+            <Motion.div
+              initial={{ height: 4 }} animate={{ height: `${Math.max(6, (d.n / max) * 64)}px` }}
+              transition={{ delay: i * 0.05, type: 'spring', stiffness: 120, damping: 16 }}
+              className="w-full rounded-t-md" style={{ background: i === 6 ? C.primary : '#f6c8ad' }}
+              title={`${d.n} views`}
+            />
+            <span className="text-[10px]" style={{ color: C.textMuted }}>{d.label}</span>
+          </div>
+        ))}
+      </div>
+
+      {week.plan === 'free' && (
+        <div className="mt-4">
+          <LinearProgress variant="determinate" value={(used / FREE_LISTINGS) * 100} sx={{ height: 8, borderRadius: 4, bgcolor: '#f7e4d8' }} />
+          <p className="mt-2 mb-0 text-[12.5px]" style={{ color: C.textMid }}>
+            {used >= FREE_LISTINGS
+              ? "You've used all 5 free listings. Pro lets you list as many bags as you want."
+              : `You have ${FREE_LISTINGS - used} free listing${FREE_LISTINGS - used === 1 ? '' : 's'} left. Boosted sellers usually get more views.`}
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function PlanCard({ id, term, recommended, current, paying, onPay }) {
+  const p = PLANS[id];
+  const t = TERMS.find((x) => x.id === term);
+  const price = PRICES[id][term];
+  const monthly = Math.round(price / Number(term.slice(1)));
+  return (
+    <Motion.div layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+      <Card className="relative p-5" style={{ border: recommended ? `2.5px solid ${p.color}` : `1.5px solid ${C.border}`, boxShadow: recommended ? `0 10px 36px ${p.color}22` : undefined }}>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            {recommended && <Badge className="mb-2" style={{ background: p.gradient }}>Recommended for you</Badge>}
+            <h3 className="m-0 text-[22px] font-black" style={{ color: p.color }}>{p.name}</h3>
+          </div>
+          <div className="text-right">
+            <div className="text-[28px] font-black tabular-nums leading-none" style={{ color: C.text }}>{naira(price)}</div>
+            <div className="text-xs font-semibold" style={{ color: C.textMuted }}>{t.unit}</div>
+            {term !== 'm1' && <div className="mt-1 text-[11px] font-bold text-green-700">{naira(monthly)} a month</div>}
+          </div>
+        </div>
+        <ul className="my-4 flex list-none flex-col gap-2 p-0">
+          {p.perks.map((f) => (
+            <li key={f} className="flex items-center gap-2 text-[13.5px] font-semibold" style={{ color: C.text }}>
+              <Check size={16} color={p.color} strokeWidth={3} /> {f}
+            </li>
+          ))}
+        </ul>
+        {current ? (
+          <div className="rounded-xl py-3 text-center text-sm font-bold" style={{ background: '#f3f0ff', color: p.color }}>
+            <BadgeCheck size={16} className="mr-1 inline" /> Your current plan
+          </div>
+        ) : (
+          <ShimmerButton onClick={onPay} disabled={!!paying} style={{ background: p.gradient }}>
+            {paying === id ? 'Opening payment…' : `Upgrade to ${p.name}`}
+          </ShimmerButton>
+        )}
+      </Card>
+    </Motion.div>
+  );
+}
 
 export default function Pricing() {
   const { user } = useContext(AuthContext);
   const navigate = useNavigate();
+  const [term, setTerm] = useState('m1');
   const [paying, setPaying] = useState(null);
+  const [toast, setToast] = useState(null);
+  const week = useWeek(user?.id);
 
   useSEO({
     title: 'Seller Plans & Pricing | BagSearch Nigeria',
-    description: 'Choose a plan to sell bags on BagSearch. Free, Pro (₦1,000/mo), or Premium (₦5,000/mo). Unlimited uploads, search boost, and more.',
+    description: 'Sell more bags on BagSearch. Free, Pro (₦1,000/mo) or Premium (₦5,000/mo), plus a ₦400 one-week boost. Pay by bank transfer, USSD or card.',
     url: '/pricing',
     type: 'website',
   });
 
-  const handleSubscribe = (plan) => {
-    if (plan.id === 'free') {
-      navigate('/register');
-      return;
-    }
+  // Pro is recommended unless the seller already has it.
+  const recommended = week.plan === 'pro' ? 'premium' : 'pro';
+  const order = useMemo(() => (recommended === 'pro' ? ['pro', 'premium'] : ['premium', 'pro']), [recommended]);
 
-    if (!user) {
-      navigate('/login');
-      return;
-    }
-
-    setPaying(plan.id);
-
+  const pay = (plan, payTerm) => {
+    if (!user) { navigate('/login'); return; }
+    const label = payTerm === 'w1' ? '1 week' : TERMS.find((x) => x.id === payTerm).label;
+    setPaying(payTerm === 'w1' ? 'week' : plan);
     payForSubscription({
-      plan: plan.id,
-      amount: plan.price,
-      email: user.email || '',
-      name: user.user_metadata?.full_name || user.email || '',
-      userId: user.id || '',
-      onSuccess: (response) => {
+      plan, term: payTerm, termLabel: label, amount: PRICES[plan][payTerm],
+      email: user.email || '', name: user.user_metadata?.full_name || user.email || '', userId: user.id,
+      onSuccess: (r) => {
         setPaying(null);
-        // The plan is activated on the server once Flutterwave confirms the payment.
-        alert(response.activated
-          ? `🎉 Welcome to BagSearch ${plan.name}! Your plan is active until ${new Date(response.expiresAt).toLocaleDateString()}.\n\nTransaction ref: ${response.tx_ref}`
-          : `Payment received. Your ${plan.name} plan will be active within a few minutes.\n\nTransaction ref: ${response.tx_ref}`);
-        navigate('/seller-listing');
+        setToast(r.activated
+          ? { ok: true, msg: `${PLANS[plan].name} is active until ${new Date(r.expiresAt).toLocaleDateString('en-NG')}.` }
+          : { ok: true, msg: `Payment received. ${PLANS[plan].name} will switch on within a few minutes.` });
+        setTimeout(() => navigate('/seller-listing'), 2200);
       },
-      onClose: () => { setPaying(null); },
+      onClose: () => setPaying(null),
     });
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'linear-gradient(180deg, #fdf8f5 0%, #ffffff 40%)',
-      fontFamily: "'Plus Jakarta Sans','Outfit',system-ui,-apple-system,sans-serif",
-    }}>
-      {/* ── Header ── */}
-      <header style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '16px 20px', maxWidth: 1200, margin: '0 auto',
-      }}>
-        <div onClick={() => navigate('/')} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <LogoIcon size={28} />
-          <span style={{ fontWeight: 900, fontSize: 18, color: C.text }}>BagSearch</span>
-        </div>
-        <button onClick={() => navigate(-1)} style={{
-          padding: '8px 16px', borderRadius: 10, border: `1.5px solid ${C.border}`,
-          background: 'white', color: C.textMid, fontWeight: 700, fontSize: 13, cursor: 'pointer',
-        }}>← Back</button>
-      </header>
+    <ThemeProvider theme={muiTheme}>
+      <div style={{ minHeight: '100vh', background: 'linear-gradient(180deg, #fdf8f5 0%, #ffffff 40%)', fontFamily: muiTheme.typography.fontFamily }}>
+        <header className="mx-auto flex max-w-xl items-center justify-between px-4 py-4">
+          <div onClick={() => navigate('/')} className="flex cursor-pointer items-center gap-2">
+            <LogoIcon size={28} />
+            <span className="text-lg font-black" style={{ color: C.text }}>BagSearch</span>
+          </div>
+          <button onClick={() => navigate(-1)} className="flex items-center gap-1 rounded-xl border-[1.5px] bg-white px-3 py-2 text-[13px] font-bold" style={{ borderColor: C.border, color: C.textMid }}>
+            <ArrowLeft size={15} /> Back
+          </button>
+        </header>
 
-      {/* ── Hero ── */}
-      <div style={{ textAlign: 'center', padding: '40px 20px 20px', maxWidth: 700, margin: '0 auto' }}>
-        <div style={{
-          display: 'inline-block', padding: '6px 16px', borderRadius: 20,
-          background: C.primaryBg, color: C.primary, fontWeight: 800, fontSize: 12,
-          marginBottom: 16, letterSpacing: 0.5,
-        }}>
-          SELLER PLANS
-        </div>
-        <h1 style={{
-          fontSize: 'clamp(28px, 5vw, 42px)', fontWeight: 900, color: C.text,
-          lineHeight: 1.15, margin: '0 0 14px',
-        }}>
-          Grow Your Bag Business
-        </h1>
-        <p style={{ fontSize: 16, color: C.textMuted, lineHeight: 1.6, margin: 0, maxWidth: 500, marginInline: 'auto' }}>
-          Choose the plan that fits your business. Start free, upgrade anytime. All plans include a seller profile and WhatsApp integration.
-        </p>
-      </div>
+        <main className="mx-auto flex max-w-xl flex-col gap-5 px-4 pb-16">
+          <div>
+            <h1 className="m-0 text-[clamp(26px,6vw,36px)] font-black leading-tight" style={{ color: C.text }}>Sell more bags on BagSearch</h1>
+            <p className="mt-2 mb-0 text-[15px]" style={{ color: C.textMuted }}>Start free. Upgrade when you want more buyers to see you.</p>
+          </div>
 
-      {/* ── Plans Grid ── */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-        gap: 20,
-        maxWidth: 960,
-        margin: '30px auto 0',
-        padding: '0 20px 60px',
-      }}>
-        {PLANS.map((plan) => {
-          const isPro = plan.id === 'pro';
-          const isPremium = plan.id === 'premium';
-          const highlight = isPro;
+          <WeekPanel week={week} signedIn={!!user} onSignIn={() => navigate('/login')} />
 
-          return (
-            <div key={plan.id} style={{
-              position: 'relative',
-              background: 'white',
-              borderRadius: 20,
-              border: highlight ? `2.5px solid ${C.primary}` : `1.5px solid ${C.borderLight}`,
-              padding: '32px 24px 28px',
-              display: 'flex', flexDirection: 'column',
-              boxShadow: highlight
-                ? `0 8px 40px ${C.primary}22, 0 2px 8px ${C.primary}11`
-                : '0 4px 20px rgba(200,75,17,0.06)',
-              transform: highlight ? 'scale(1.03)' : 'scale(1)',
-              transition: 'all 0.3s',
-            }}>
-              {/* Badge */}
-              {plan.badge && (
-                <div style={{
-                  position: 'absolute', top: -12, left: '50%', transform: 'translateX(-50%)',
-                  padding: '5px 16px', borderRadius: 20,
-                  background: isPremium
-                    ? 'linear-gradient(135deg, #7c3aed, #a855f7)'
-                    : `linear-gradient(135deg, ${C.primary}, ${C.primaryLight})`,
-                  color: 'white', fontWeight: 800, fontSize: 11, letterSpacing: 0.8,
-                  whiteSpace: 'nowrap',
-                }}>
-                  {plan.badge}
-                </div>
-              )}
-
-              {/* Plan name */}
-              <h3 style={{ fontSize: 22, fontWeight: 900, color: plan.color, margin: '0 0 6px' }}>
-                {plan.name}
-              </h3>
-              <p style={{ fontSize: 13, color: C.textMuted, margin: '0 0 20px', lineHeight: 1.5 }}>
-                {plan.description}
-              </p>
-
-              {/* Price */}
-              <div style={{ marginBottom: 24 }}>
-                <span style={{ fontSize: plan.price === 0 ? 36 : 32, fontWeight: 900, color: C.text }}>
-                  {plan.price === 0 ? 'Free' : `₦${plan.price.toLocaleString()}`}
-                </span>
-                {plan.price > 0 && (
-                  <span style={{ fontSize: 14, color: C.textMuted, fontWeight: 600 }}>{plan.period}</span>
-                )}
+          {week.plan === 'free' && (
+            <Card className="flex items-center gap-3 p-4" style={{ background: '#fff4e0', borderColor: '#f4d9a6' }}>
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: '#f5c46b' }}><Rocket size={20} color="#5a3a00" /></div>
+              <div className="min-w-0 flex-1">
+                <p className="m-0 text-[14px] font-extrabold" style={{ color: C.text }}>Not ready? Try Pro for a week</p>
+                <p className="m-0 text-[12.5px]" style={{ color: C.textMid }}>Your bags go up in search for 7 days</p>
               </div>
-
-              {/* Features */}
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 24 }}>
-                {plan.features.map((f, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    {f.included ? <CheckIcon color={isPremium ? '#7c3aed' : C.success} /> : <XIcon />}
-                    <span style={{
-                      fontSize: 13.5, fontWeight: f.included ? 600 : 400,
-                      color: f.included ? C.text : '#c4a090',
-                    }}>
-                      {f.text}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {/* CTA */}
-              <button
-                onClick={() => handleSubscribe(plan)}
-                disabled={paying === plan.id}
-                style={{
-                  width: '100%', padding: '14px 0', borderRadius: 12,
-                  border: plan.price === 0 ? `2px solid ${C.border}` : 'none',
-                  background: plan.price === 0
-                    ? 'white'
-                    : isPremium
-                      ? 'linear-gradient(135deg, #7c3aed, #a855f7)'
-                      : `linear-gradient(135deg, ${C.primary}, ${C.primaryLight})`,
-                  color: plan.price === 0 ? C.textMid : 'white',
-                  fontWeight: 800, fontSize: 14, cursor: 'pointer',
-                  boxShadow: plan.price > 0
-                    ? `0 6px 20px ${isPremium ? '#7c3aed' : C.primary}33`
-                    : 'none',
-                  transition: 'all 0.25s',
-                  opacity: paying === plan.id ? 0.6 : 1,
-                }}>
-                {paying === plan.id
-                  ? 'Processing...'
-                  : plan.price === 0
-                    ? 'Get Started Free'
-                    : `Subscribe — ₦${plan.price.toLocaleString()}/mo`}
+              <button onClick={() => pay('pro', 'w1')} disabled={!!paying}
+                className="shrink-0 rounded-xl px-4 py-2.5 text-sm font-black text-[#3c2a0c] disabled:opacity-60" style={{ background: '#e8a93a' }}>
+                {paying === 'week' ? '…' : '₦400'}
               </button>
-            </div>
-          );
-        })}
-      </div>
+            </Card>
+          )}
 
-      {/* ── FAQ Section ── */}
-      <div style={{
-        maxWidth: 700, margin: '0 auto', padding: '0 20px 60px',
-      }}>
-        <h2 style={{ fontSize: 24, fontWeight: 900, color: C.text, textAlign: 'center', marginBottom: 24 }}>
-          Frequently Asked Questions
-        </h2>
-        {[
-          { q: 'Can I upgrade or downgrade anytime?', a: 'Yes! You can change your plan at any time. When you upgrade, you get instant access to new features. When you downgrade, your current plan stays active until the end of the billing period.' },
-          { q: 'What payment methods do you accept?', a: 'We accept all major payment methods via Flutterwave — debit/credit cards, bank transfers, USSD, and mobile money. All payments are in Nigerian Naira (₦).' },
-          { q: 'Is the Free plan really free?', a: 'Yes! The Free plan is 100% free forever. You can list up to 5 products and upload 1 video per day. No credit card required.' },
-          { q: 'What does "Search Boost" mean?', a: 'Search Boost makes your products appear higher in search results, so more buyers see your listings. Premium sellers get top placement — appearing first on the main page and in search.' },
-        ].map((faq, i) => (
-          <details key={i} style={{
-            background: 'white', borderRadius: 14, border: `1.5px solid ${C.borderLight}`,
-            padding: '16px 20px', marginBottom: 10,
-          }}>
-            <summary style={{ fontWeight: 700, fontSize: 14, color: C.text, cursor: 'pointer', listStyle: 'none' }}>
-              <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                {faq.q}
-                <span style={{ fontSize: 18, color: C.textMuted, flexShrink: 0, marginLeft: 12 }}>+</span>
-              </span>
-            </summary>
-            <p style={{ fontSize: 13.5, color: C.textMuted, lineHeight: 1.7, margin: '12px 0 0' }}>
-              {faq.a}
+          <ToggleButtonGroup exclusive fullWidth size="small" value={term} onChange={(_, v) => v && setTerm(v)} aria-label="How long to pay for"
+            sx={{ bgcolor: '#f7ece4', p: 0.5, borderRadius: 999, '& .MuiToggleButton-root': { border: 0, borderRadius: '999px !important', textTransform: 'none', fontWeight: 700, color: C.textMid, py: 0.8, flexDirection: 'column', lineHeight: 1.2 },
+              '& .Mui-selected': { bgcolor: '#fff !important', color: `${C.text} !important`, boxShadow: '0 1px 4px rgba(0,0,0,.1)' } }}>
+            {TERMS.map((t) => (
+              <ToggleButton key={t.id} value={t.id}>
+                {t.label}
+                {t.note && <span style={{ fontSize: 10.5, color: '#15803d', fontWeight: 800 }}>{t.note}</span>}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+
+          {order.map((id) => (
+            <PlanCard key={id} id={id} term={term} recommended={id === recommended && week.plan !== 'premium'}
+              current={week.plan === id} paying={paying} onPay={() => pay(id, term)} />
+          ))}
+
+          {week.expiresAt && (
+            <p className="m-0 text-center text-[12.5px]" style={{ color: C.textMuted }}>
+              Your plan runs until {new Date(week.expiresAt).toLocaleDateString('en-NG')}. Paying again adds time on top.
             </p>
-          </details>
-        ))}
-      </div>
+          )}
 
-      {/* ── Footer note ── */}
-      <div style={{
-        textAlign: 'center', padding: '20px 20px 40px',
-        fontSize: 12, color: C.textMuted,
-      }}>
-        <p style={{ margin: 0 }}>
-          Payments are processed securely by{' '}
-          <a href="https://flutterwave.com" target="_blank" rel="noopener noreferrer"
-            style={{ color: C.primary, fontWeight: 700, textDecoration: 'none' }}>
-            Flutterwave
-          </a>
-          . Cancel your subscription anytime.
-        </p>
-        <p style={{ margin: '8px 0 0' }}>© {new Date().getFullYear()} BagSearch Nigeria. All rights reserved.</p>
+          <Card className="p-4" style={{ borderColor: C.border }}>
+            <p className="m-0 text-[14px] font-extrabold" style={{ color: C.text }}>Free plan</p>
+            <p className="mt-1 mb-0 text-[13px]" style={{ color: C.textMuted }}>5 bags, 1 video a day, seller profile and WhatsApp button. Free forever.</p>
+          </Card>
+
+          <div className="flex flex-wrap justify-center gap-2">
+            {['Bank transfer', 'USSD', 'Card'].map((m) => <Badge key={m} variant="outline">{m}</Badge>)}
+          </div>
+
+          <section>
+            <h2 className="mb-3 text-xl font-black" style={{ color: C.text }}>Questions</h2>
+            {[
+              { q: 'Does my plan renew by itself?', a: 'No. You pay once for the time you choose. We remind you before it ends, and paying again early adds the new time on top.' },
+              { q: 'How do I pay?', a: 'Through Flutterwave by bank transfer, USSD or debit card, in Naira.' },
+              { q: 'What does Search Boost do?', a: 'Your bags show higher in search, so more buyers see them. Premium sellers show first, including on the home page.' },
+              { q: 'What is the ₦400 week?', a: 'Seven days of Pro: unlimited bags and Search Boost. A cheap way to see if boosting brings you more buyers.' },
+            ].map((f) => (
+              <Accordion key={f.q} disableGutters elevation={0} sx={{ border: `1.5px solid ${C.border}`, borderRadius: '14px !important', mb: 1, '&:before': { display: 'none' } }}>
+                <AccordionSummary expandIcon={<ChevronDown size={18} />}><span className="text-[14px] font-bold" style={{ color: C.text }}>{f.q}</span></AccordionSummary>
+                <AccordionDetails><p className="m-0 text-[13.5px] leading-relaxed" style={{ color: C.textMuted }}>{f.a}</p></AccordionDetails>
+              </Accordion>
+            ))}
+          </section>
+
+          <p className="m-0 text-center text-xs" style={{ color: C.textMuted }}>
+            Payments are processed securely by Flutterwave. © {new Date().getFullYear()} BagSearch Nigeria.
+          </p>
+        </main>
+
+        <Snackbar open={!!toast} autoHideDuration={6000} onClose={() => setToast(null)} anchorOrigin={{ vertical: 'top', horizontal: 'center' }}>
+          {toast ? <Alert severity="success" variant="filled" onClose={() => setToast(null)}>{toast.msg}</Alert> : <span />}
+        </Snackbar>
       </div>
-    </div>
+    </ThemeProvider>
   );
 }

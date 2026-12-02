@@ -5,7 +5,7 @@
  * that opens the payment modal. Works for both product purchases (buyers)
  * and subscription payments (sellers).
  */
-import { useEffect, useCallback, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { supabase } from '../services/api';
 
 const FLW_PUBLIC_KEY = import.meta.env.VITE_FLUTTERWAVE_PUBLIC_KEY || '';
@@ -139,6 +139,7 @@ export async function payForProduct({
  *
  * @param {Object} opts
  * @param {string} opts.plan        – 'pro' | 'premium'
+ * @param {string} opts.term        – 'm1' | 'm3' | 'm12' | 'w1' (see api/_subscription.js)
  * @param {number} opts.amount      – plan price in Naira
  * @param {string} opts.email       – seller email
  * @param {string} opts.name        – seller name
@@ -147,7 +148,7 @@ export async function payForProduct({
  * @param {Function} opts.onClose
  */
 export async function payForSubscription({
-  plan, amount, email, name, userId,
+  plan, term = 'm1', termLabel = 'Monthly', amount, email, name, userId,
   onSuccess, onClose,
 }) {
   await loadFlutterwaveScript();
@@ -156,7 +157,7 @@ export async function payForSubscription({
     return;
   }
 
-  const txRef = `BS-SUB-${plan}-${userId}-${Date.now()}`;
+  const txRef = `BS-SUB-${plan}_${term}-${userId}-${Date.now()}`;
 
   window.FlutterwaveCheckout({
     public_key: FLW_PUBLIC_KEY,
@@ -167,11 +168,12 @@ export async function payForSubscription({
     customer: { email, name },
     customizations: {
       title: 'BagSearch Seller Plan',
-      description: `${plan.charAt(0).toUpperCase() + plan.slice(1)} Plan — Monthly Subscription`,
+      description: `${plan.charAt(0).toUpperCase() + plan.slice(1)} Plan — ${termLabel}`,
       logo: 'https://www.bagsearch.shop/pwa-192x192.png',
     },
     meta: {
       plan,
+      term,
       user_id: userId,
       source: 'bagsearch_subscription',
     },

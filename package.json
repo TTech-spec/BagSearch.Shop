@@ -12,8 +12,11 @@
   },
   "dependencies": {
     "@emailjs/browser": "^4.4.1",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
     "@google-cloud/vision": "^5.3.5",
     "@mediapipe/tasks-vision": "^0.10.14",
+    "@mui/material": "^7.3.4",
     "@radix-ui/react-dialog": "^1.1.15",
     "@supabase/supabase-js": "^2.100.1",
     "@tailwindcss/vite": "^4.1.18",
