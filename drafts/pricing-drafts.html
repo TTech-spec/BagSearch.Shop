@@ -1,0 +1,187 @@
+<title>BagSearch Pricing Drafts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: three phone-width drafts side by side, stacking on small screens */
+:root{
+  --bg:#f3f1ee; --phone:#ffffff; --fg:#1d1a17; --muted:#6f6760; --line:#e6e1da;
+  --accent:#0f6b4f; --accent-soft:#e3f1eb; --gold:#b9851a; --gold-soft:#f8eed6; --chip:#f1ede8;
+  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141312; --phone:#1e1c1a; --fg:#f2eee9; --muted:#a69d94; --line:#34302c;
+  --accent:#4cc49a; --accent-soft:#1d3a30; --gold:#e3b04f; --gold-soft:#3a2f17; --chip:#2a2724; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141312; --phone:#1e1c1a; --fg:#f2eee9; --muted:#a69d94; --line:#34302c;
+  --accent:#4cc49a; --accent-soft:#1d3a30; --gold:#e3b04f; --gold-soft:#3a2f17; --chip:#2a2724; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 48px}
+header{max-width:1180px;margin:0 auto 24px}
+h1{font-family:var(--display);font-weight:800;font-size:1.9rem;margin:0 0 6px;text-wrap:balance}
+header p{color:var(--muted);margin:0;max-width:62ch;line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:28px;max-width:1180px;margin:0 auto}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tag{font-family:var(--display);font-weight:800;font-size:1.15rem}
+.tag small{display:block;font-family:var(--body);font-weight:400;font-size:.85rem;color:var(--muted);margin-top:2px;line-height:1.4}
+.phone{background:var(--phone);border:1px solid var(--line);border-radius:28px;padding:18px 16px 20px;display:flex;flex-direction:column;gap:14px;max-width:380px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.06)}
+.ttl{font-family:var(--display);font-weight:800;font-size:1.35rem;margin:0;line-height:1.2}
+.sub{color:var(--muted);font-size:.85rem;margin:0;line-height:1.45}
+.seg{display:flex;background:var(--chip);border-radius:999px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:transparent;color:var(--fg);font:600 .78rem var(--body);padding:8px 4px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--phone);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg .save{color:var(--accent);font-size:.68rem;display:block}
+.plan{border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.plan.hot{border:2px solid var(--accent)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pname{font-weight:600}
+.price{font-family:var(--display);font-weight:800;font-size:1.4rem;font-variant-numeric:tabular-nums}
+.price span{font:500 .75rem var(--body);color:var(--muted)}
+ul{margin:0;padding-left:18px;font-size:.82rem;line-height:1.6;color:var(--fg)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:.68rem;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.badge.gold{background:var(--gold-soft);color:var(--gold)}
+.btn{border:0;border-radius:12px;padding:12px;font:600 .9rem var(--body);background:var(--accent);color:#fff;cursor:pointer;width:100%}
+.btn.ghost{background:var(--chip);color:var(--fg)}
+.boost{background:var(--gold-soft);border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center}
+.boost b{font-family:var(--display);font-size:1.05rem}
+.boost .btn{width:auto;padding:10px 14px;background:var(--gold);white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--chip);border-radius:12px;padding:10px 8px;text-align:center}
+.stat b{display:block;font-family:var(--display);font-size:1.25rem;font-variant-numeric:tabular-nums}
+.stat span{font-size:.68rem;color:var(--muted)}
+.bars{display:flex;align-items:flex-end;gap:5px;height:54px}
+.bars i{flex:1;background:var(--accent);opacity:.35;border-radius:3px 3px 0 0}
+.bars i.on{opacity:1;background:var(--gold)}
+.note{font-size:.75rem;color:var(--muted);line-height:1.45}
+.card{border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;gap:10px;padding:10px}
+.ph{width:76px;height:76px;border-radius:10px;background:linear-gradient(135deg,#c79a6b,#7a4b2a);flex:none}
+.card b{font-size:.88rem}
+table{width:100%;border-collapse:collapse;font-size:.78rem}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:center}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;font-size:.72rem;color:var(--muted)}
+.y{color:var(--accent);font-weight:700}
+.pay{display:flex;gap:6px;flex-wrap:wrap}
+.pay span{font-size:.7rem;background:var(--chip);padding:4px 8px;border-radius:999px}
+.why{font-size:.8rem;line-height:1.5;color:var(--muted)}
+.why b{color:var(--fg)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+
+<header>
+  <h1>Pricing page: three drafts</h1>
+  <p>Each draft uses the same prices (Free, Pro ₦1,000, Premium ₦5,000 a month) and adds the research ideas: a cheap weekly Boost, 3-month and yearly plans, the Verified badge and bank transfer/USSD. Tap the Monthly / 3 months / Yearly buttons to see prices change. Pick one, or mix parts.</p>
+</header>
+
+<div class="grid">
+
+<!-- A -->
+<section class="col">
+  <div class="tag">A · Simple plans + weekly Boost<small>Closest to today's page. Easiest to build. Boost strip gives an easy first payment.</small></div>
+  <div class="phone">
+    <p class="ttl">Sell more bags on BagSearch</p>
+    <p class="sub">Start free. Upgrade when you're ready. Cancel any time.</p>
+    <div class="boost">
+      <div style="flex:1"><b>Try Boost for a week</b><div class="note">Your bags show at the top for 7 days</div></div>
+      <button class="btn">₦400</button>
+    </div>
+    <div class="seg" data-group="a">
+      <button aria-pressed="true" data-m="1">Monthly</button>
+      <button aria-pressed="false" data-m="3">3 months<span class="save">save 10%</span></button>
+      <button aria-pressed="false" data-m="12">Yearly<span class="save">2 months free</span></button>
+    </div>
+    <div class="plan">
+      <div class="row"><span class="pname">Free</span><span class="price">₦0</span></div>
+      <ul><li>5 bags listed</li><li>1 video a day</li></ul>
+    </div>
+    <div class="plan hot">
+      <div class="row"><span class="pname">Pro <span class="badge">Most popular</span></span><span class="price" data-p="1000">₦1,000<span>/mo</span></span></div>
+      <ul><li>Unlimited bags</li><li>Search Boost</li><li>Verified seller badge</li></ul>
+      <button class="btn">Get Pro</button>
+    </div>
+    <div class="plan">
+      <div class="row"><span class="pname">Premium</span><span class="price" data-p="5000">₦5,000<span>/mo</span></span></div>
+      <ul><li>Everything in Pro</li><li>Top of search + home page</li><li>Weekly sales report</li></ul>
+      <button class="btn ghost">Get Premium</button>
+    </div>
+    <div class="pay"><span>Bank transfer</span><span>USSD</span><span>Card</span></div>
+  </div>
+</section>
+
+<!-- B -->
+<section class="col">
+  <div class="tag">B · Show my results first<small>Opens with the seller's own numbers, then suggests the plan. Best for turning free sellers into paying ones.</small></div>
+  <div class="phone">
+    <p class="ttl">Your shop this week</p>
+    <div class="stats">
+      <div class="stat"><b>340</b><span>views</span></div>
+      <div class="stat"><b>12</b><span>WhatsApp chats</span></div>
+      <div class="stat"><b>5/5</b><span>bags used</span></div>
+    </div>
+    <div class="bars" aria-hidden="true"><i style="height:30%"></i><i style="height:45%"></i><i style="height:35%"></i><i style="height:55%"></i><i style="height:40%"></i><i class="on" style="height:100%"></i><i class="on" style="height:92%"></i></div>
+    <p class="note">Gold bars: what boosted sellers like you get on average (about 3× more views). Example numbers.</p>
+    <div class="plan hot">
+      <div class="row"><span class="pname">Recommended: Pro</span><span class="price" data-p="1000">₦1,000<span>/mo</span></span></div>
+      <ul><li>You've used all 5 free listings. Pro is unlimited</li><li>Boost + Verified badge included</li></ul>
+      <div class="seg" data-group="b">
+        <button aria-pressed="true" data-m="1">Monthly</button>
+        <button aria-pressed="false" data-m="3">3 months</button>
+        <button aria-pressed="false" data-m="12">Yearly</button>
+      </div>
+      <button class="btn">Upgrade to Pro</button>
+    </div>
+    <div class="row"><span class="note">Not ready? Boost one week</span><button class="btn ghost" style="width:auto;padding:8px 14px">₦400</button></div>
+    <p class="note">Compare all plans ›</p>
+  </div>
+</section>
+
+<!-- C -->
+<section class="col">
+  <div class="tag">C · Trust badge first<small>Shows buyers' view of a Verified seller, then a side-by-side table. Sells trust, which buyers care about most.</small></div>
+  <div class="phone">
+    <p class="ttl">Buyers choose sellers they can trust</p>
+    <p class="sub">This is how your bag looks to buyers on Pro:</p>
+    <div class="card">
+      <div class="ph"></div>
+      <div style="display:flex;flex-direction:column;gap:5px;min-width:0">
+        <b>Brown leather tote</b>
+        <span class="price" style="font-size:1rem">₦18,500</span>
+        <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="badge">✓ Verified seller</span><span class="badge gold">Real photos</span></div>
+      </div>
+    </div>
+    <div class="seg" data-group="c">
+      <button aria-pressed="true" data-m="1">Monthly</button>
+      <button aria-pressed="false" data-m="3">3 months</button>
+      <button aria-pressed="false" data-m="12">Yearly</button>
+    </div>
+    <div style="overflow-x:auto">
+    <table>
+      <tr><th></th><th>Free</th><th>Pro</th><th>Premium</th></tr>
+      <tr><td>Price</td><td>₦0</td><td class="price" style="font-size:.85rem" data-p="1000">₦1,000</td><td class="price" style="font-size:.85rem" data-p="5000">₦5,000</td></tr>
+      <tr><td>Bags</td><td>5</td><td>No limit</td><td>No limit</td></tr>
+      <tr><td>Verified badge</td><td>–</td><td class="y">✓</td><td class="y">✓</td></tr>
+      <tr><td>Search Boost</td><td>–</td><td class="y">✓</td><td class="y">Top</td></tr>
+      <tr><td>Home page spot</td><td>–</td><td>–</td><td class="y">✓</td></tr>
+      <tr><td>Sales report</td><td>–</td><td>–</td><td class="y">✓</td></tr>
+    </table>
+    </div>
+    <button class="btn">Get verified with Pro</button>
+    <p class="why"><b>Coming soon:</b> Safe Pay. Buyer pays BagSearch, you get paid when the bag arrives.</p>
+  </div>
+</section>
+</div>
+
+<script>
+const fmt=n=>'₦'+n.toLocaleString('en-NG');
+const factor={1:1,3:2.7,12:10};
+const unit={1:'/mo',3:'/3 mo',12:'/yr'};
+document.querySelectorAll('.seg').forEach(seg=>{
+  seg.addEventListener('click',e=>{
+    const b=e.target.closest('button'); if(!b) return;
+    seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+    const m=+b.dataset.m, phone=seg.closest('.phone');
+    phone.querySelectorAll('[data-p]').forEach(el=>{
+      const v=Math.round(+el.dataset.p*factor[m]/100)*100;
+      el.innerHTML = el.tagName==='TD' ? fmt(v) : fmt(v)+'<span>'+unit[m]+'</span>';
+    });
+  });
+});
+</script>
