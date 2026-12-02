@@ -5,7 +5,7 @@ import React, {
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from './context/AuthContext';
 import { supabase } from './services/api';
-import { buildWhatsAppUrl, normalizeWhatsAppNumber } from './utils/whatsapp';
+import { buildWhatsAppUrl, normalizeWhatsAppNumber, trackWhatsAppClick } from './utils/whatsapp';
 import { productPath } from './utils/slugify';
 import { useSEO, SITE_URL } from './hooks/useSEO';
 import { getOptimizedImageUrl, IMG_SIZES } from './utils/imageUtils';
@@ -316,6 +316,7 @@ function SpotlightCard({ product: p, onAddToCart, isAdded, isAuthed, onRequireAu
             href={waHref} target="_blank" rel="noopener noreferrer"
             onClick={e => {
               if (!isAuthed) { e.preventDefault(); e.stopPropagation(); onRequireAuth?.(); return; }
+              trackWhatsAppClick(p.id, 'hot_deals');
               const num = normalizeWhatsAppNumber(p.whatsapp || '');
               if (!num) { e.preventDefault(); e.stopPropagation(); alert('Seller WhatsApp missing.'); return; }
               e.stopPropagation();
@@ -477,6 +478,7 @@ function GridCard({ product: p, navigate, onAddToCart, isAdded, isAuthed, onRequ
             href={waHref} target="_blank" rel="noopener noreferrer"
             onClick={e => {
               if (!isAuthed) { e.preventDefault(); e.stopPropagation(); onRequireAuth?.(); return; }
+              trackWhatsAppClick(p.id, 'hot_deals');
               const num = normalizeWhatsAppNumber(p.whatsapp || '');
               if (!num) { e.preventDefault(); e.stopPropagation(); alert('Seller WhatsApp missing.'); return; }
               e.stopPropagation();
@@ -610,6 +612,7 @@ function SpecialCard({ product: p, navigate, onAddToCart, isAdded, isAuthed, onR
             href={waHref} target="_blank" rel="noopener noreferrer"
             onClick={e => {
               if (!isAuthed) { e.preventDefault(); e.stopPropagation(); onRequireAuth?.(); return; }
+              trackWhatsAppClick(p.id, 'hot_deals');
               const num = normalizeWhatsAppNumber(p.whatsapp || '');
               if (!num) { e.preventDefault(); e.stopPropagation(); alert('Seller WhatsApp missing.'); return; }
               e.stopPropagation();

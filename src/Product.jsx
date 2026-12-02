@@ -16,7 +16,7 @@ import { AuthContext } from './context/AuthContext';
 import { useCart } from './context/CartContext';
 import { supabase, searchProducts } from './services/api';
 import { visualSearch } from './services/visualSearch';
-import { buildWhatsAppUrl, normalizeWhatsAppNumber } from './utils/whatsapp';
+import { buildWhatsAppUrl, normalizeWhatsAppNumber, trackWhatsAppClick } from './utils/whatsapp';
 import LogoIcon from './components/Logo.jsx';
 import { triggerGoogleReviewSurvey } from './components/GoogleCustomerReviews';
 import { payForProduct, getSellerSubaccountId } from './components/FlutterwavePayment';
@@ -1022,7 +1022,7 @@ function ProductCard({product,index,navigate,onAddToCart,isAuthed,onRequireAuth}
             if(!number){alert('Seller WhatsApp number is missing for this product.');return;}
             const productLink=`${window.location.origin}/products/${product.id}`;
             const msg=`Hi! I'm interested in *${product.name}* 👜\n💰 Price: ${product.discountedPrice?'₦'+product.discountedPrice.toLocaleString()+' (sale)':'₦'+product.price.toLocaleString()}\n\n🔗 View product: ${productLink}`;
-            window.open(buildWhatsAppUrl(number,msg),'_blank','noopener,noreferrer');
+            trackWhatsAppClick(product.id,'feed');window.open(buildWhatsAppUrl(number,msg),'_blank','noopener,noreferrer');
             setTimeout(()=>triggerGoogleReviewSurvey({ email: user?.email||'', productName: product.name||'', productId: product.id||'' }), 1500);
           }}
           style={{width:'100%',padding:'8px 0',borderRadius:10,border:`1.5px solid #dcfce7`,cursor:'pointer',fontWeight:700,fontSize:11,background:'#f0fdf4',color:'#16a34a',display:'flex',alignItems:'center',justifyContent:'center',gap:5,transition:'all 0.25s'}}>
@@ -1457,7 +1457,7 @@ function CartItem({item,onUpdateQty,onRemove,index,isAuthed,onRequireAuth}){
           height={72}
           style={{width:72,height:72,objectFit:'cover',borderRadius:12,display:'block',border:`1px solid ${C.borderLight}`}}/>
         {waLink&&(<a href={waLink} target="_blank" rel="noopener noreferrer"
-          onClick={e=>{if(!isAuthed){e.preventDefault();e.stopPropagation();onRequireAuth&&onRequireAuth();}}}
+          onClick={e=>{if(!isAuthed){e.preventDefault();e.stopPropagation();onRequireAuth&&onRequireAuth();return;}trackWhatsAppClick(item.id,'cart');}}
           style={{position:'absolute',bottom:-6,left:-6,width:26,height:26,borderRadius:'50%',background:C.whatsapp,display:'flex',alignItems:'center',justifyContent:'center',textDecoration:'none',boxShadow:`0 3px 10px rgba(37,211,102,0.5)`,border:'2.5px solid white',transition:'all 0.25s',zIndex:2}}
           onMouseEnter={e=>{e.currentTarget.style.transform='scale(1.18)';e.currentTarget.style.background=C.whatsappDark;}} onMouseLeave={e=>{e.currentTarget.style.transform='scale(1)';e.currentTarget.style.background=C.whatsapp;}}>
           <WaIcon size={12} color="white" />
@@ -1535,6 +1535,7 @@ function CartPage({cartItems,onUpdateQty,onRemove,onClose,isAuthed,onRequireAuth
       const itemLines=items.map(i=>`• ${i.qty}x *${i.name}* — ₦${(i.price*i.qty).toLocaleString()}`).join('\n');
       const sellerTotal=items.reduce((s,i)=>s+i.price*i.qty,0);
       const msg=encodeURIComponent(`Hi ${sellerName}! 👋\n\nI'd like to order:\n\n${itemLines}\n\n*Subtotal: ₦${sellerTotal.toLocaleString()}*\n\nPlease confirm availability. Thank you! 🛍️`);
+      items.forEach(i=>trackWhatsAppClick(i.id,'cart'));
       setTimeout(()=>{window.open(`https://wa.me/${number}?text=${msg}`,'_blank');},idx*600);
     });
     setTimeout(()=>{setChatting(false);setChatted(true);},1000);
@@ -2140,7 +2141,7 @@ export default function Product(){
     if(!number){alert('Seller WhatsApp number is missing for this product.');return;}
     const productLink=`${window.location.origin}/products/${p.id}`;
     const msg=`Hi! I'm interested in *${p.name}* 👜\n💰 Price: ${p.discountedPrice?'₦'+p.discountedPrice.toLocaleString()+' (sale)':'₦'+p.price.toLocaleString()}\n\n🔗 View product: ${productLink}`;
-    window.open(buildWhatsAppUrl(number,msg),'_blank','noopener,noreferrer');
+    trackWhatsAppClick(p.id,'search');window.open(buildWhatsAppUrl(number,msg),'_blank','noopener,noreferrer');
     setTimeout(()=>triggerGoogleReviewSurvey({email:user?.email||'',productName:p.name||'',productId:p.id||''}),1500);
   };
   const handleBuyNow=p=>{if(!user){setAuthGateOpen(true);return;}navigate(productPath(p.name,p.id));};

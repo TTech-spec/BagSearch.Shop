@@ -11,7 +11,7 @@ import AccordionDetails from '@mui/material/AccordionDetails';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
 import Skeleton from '@mui/material/Skeleton';
-import { ChevronDown, Eye, ShoppingBag, Rocket, Check, BadgeCheck, Zap, ArrowLeft } from 'lucide-react';
+import { ChevronDown, Eye, ShoppingBag, MessageCircle, Rocket, Check, BadgeCheck, Zap, ArrowLeft } from 'lucide-react';
 import { AuthContext } from './context/AuthContext';
 import LogoIcon from './components/Logo.jsx';
 import { useSEO } from './hooks/useSEO';
@@ -58,17 +58,20 @@ const DAY = 864e5;
 
 /** The seller's last 7 days: views per day, bags listed, current plan. */
 function useWeek(userId) {
-  const [s, setS] = useState({ loading: !!userId, views: [], bags: 0, plan: 'free', expiresAt: null });
+  const [s, setS] = useState({ loading: !!userId, views: [], bags: 0, chats: null, plan: 'free', expiresAt: null });
   useEffect(() => {
     if (!userId) return;
     let off = false;
     (async () => {
       const since = new Date(Date.now() - 7 * DAY);
       since.setHours(0, 0, 0, 0);
-      const [{ data: products }, { data: sub }] = await Promise.all([
+      const [{ data: products }, { data: sub }, chatsRes] = await Promise.all([
         supabase.from('products').select('id').or(`user_id.eq.${userId},seller_id.eq.${userId}`),
         supabase.from('seller_subscriptions').select('plan,status,expires_at').eq('user_id', userId).maybeSingle(),
+        supabase.from('whatsapp_clicks').select('id', { count: 'exact', head: true }).eq('seller_id', userId).gte('clicked_at', since.toISOString()),
       ]);
+      // null = not countable yet (table not created), shown as "—"
+      const chats = chatsRes.error ? null : chatsRes.count ?? 0;
       const ids = (products || []).map((p) => p.id);
       const { data: views } = ids.length
         ? await supabase.from('product_views').select('viewed_at').in('product_id', ids).gte('viewed_at', since.toISOString()).limit(20000)
@@ -83,7 +86,7 @@ function useWeek(userId) {
         if (day) day.n += 1;
       });
       const active = sub?.status === 'active' && (!sub.expires_at || new Date(sub.expires_at) > new Date());
-      if (!off) setS({ loading: false, views: days, bags: ids.length, plan: active ? sub.plan : 'free', expiresAt: active ? sub.expires_at : null });
+      if (!off) setS({ loading: false, views: days, bags: ids.length, chats, plan: active ? sub.plan : 'free', expiresAt: active ? sub.expires_at : null });
     })().catch(() => !off && setS((x) => ({ ...x, loading: false })));
     return () => { off = true; };
   }, [userId]);
@@ -115,8 +118,8 @@ function WeekPanel({ week, signedIn, onSignIn }) {
       <div className="mt-4 grid grid-cols-3 gap-2">
         {[
           { icon: Eye, label: 'views', value: total },
-          { icon: ShoppingBag, label: 'bags listed', value: week.bags },
-          { icon: Zap, label: week.plan === 'free' ? 'free slots used' : 'boost', value: week.plan === 'free' ? `${used}/${FREE_LISTINGS}` : 'On' },
+          { icon: MessageCircle, label: 'WhatsApp chats', value: week.chats ?? '—' },
+          { icon: week.plan === 'free' ? ShoppingBag : Zap, label: week.plan === 'free' ? 'free bags used' : 'boost', value: week.plan === 'free' ? `${used}/${FREE_LISTINGS}` : 'On' },
         ].map(({ icon, label, value }) => (
           <div key={label} className="rounded-xl px-2 py-3 text-center" style={{ background: '#fdf3ec' }}>
             {(() => { const I = icon; return <I size={16} className="mx-auto mb-1" color={C.primary} />; })()}

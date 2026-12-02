@@ -21,3 +21,15 @@ export function buildWhatsAppUrl(number, message) {
   return `https://wa.me/${normalized}?text=${encodeURIComponent(message || '')}`;
 }
 
+
+/**
+ * Count a buyer tapping "Chat on WhatsApp" for a product, so sellers can see
+ * how many chats their bags bring in (shown on the pricing page).
+ * Fire-and-forget: never blocks or breaks opening WhatsApp.
+ */
+export function trackWhatsAppClick(productId, source = 'product') {
+  if (!productId) return;
+  import('../services/api')
+    .then(({ supabase }) => supabase.rpc('record_whatsapp_click', { p_product_id: String(productId), p_source: source }))
+    .catch(() => {});
+}

@@ -5,7 +5,7 @@ import LogoIcon from './components/Logo.jsx';
 import { supabase } from './services/api';
 import { AuthContext } from './context/AuthContext';
 import { useCart } from './context/CartContext';
-import { buildWhatsAppUrl, normalizeWhatsAppNumber } from './utils/whatsapp';
+import { buildWhatsAppUrl, normalizeWhatsAppNumber, trackWhatsAppClick } from './utils/whatsapp';
 import { useSEO, SITE_URL } from './hooks/useSEO';
 import { useIsMobileViewport } from './hooks/useIsMobileViewport';
 import { slugify, extractIdFromParam, productPath } from './utils/slugify';
@@ -608,6 +608,7 @@ export default function ProductDetail() {
     return buildWhatsAppUrl(number, msg);
   })();
   const onWhatsAppClick = () => {
+    trackWhatsAppClick(product.id, 'product_page');
     setTimeout(() => triggerGoogleReviewSurvey({ email: user?.email || '', productName: product?.name || '', productId: product?.id || '' }), 1500);
   };
 
